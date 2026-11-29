@@ -178,13 +178,42 @@ export function shortDate(iso: string | undefined): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-export type Comparison = { expectedLabel: string; expected: string; shownLabel: string; shown: string; difference: string | null };
+export type Comparison = {
+  expectedLabel: string;
+  expected: string;
+  shownLabel: string;
+  shown: string;
+  difference: string | null;
+  // Optional: a heading for the difference card (default "Difference") and a short line under
+  // each figure, such as how the expected balance was worked out.
+  differenceLabel?: string;
+  expectedNote?: string;
+  shownNote?: string;
+  differenceNote?: string;
+};
 
 export type Described = {
   title: string;
   comparison?: Comparison;
   facts: { label: string; value: string }[];
 };
+
+/** "+£900.00" or "−£12.50". */
+function signedGbp(raw: string | undefined): string | null {
+  if (raw === undefined) return null;
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return gbp(raw);
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${gbp(Math.abs(v))}`;
+}
+
+/** How a balance should follow from the line before: "£412.50 − £23.40". */
+function balanceSum(previous: string | undefined, paidIn: string | undefined, paidOut: string | undefined): string | undefined {
+  if (previous === undefined) return undefined;
+  let text = gbp(previous);
+  if (Number(paidIn)) text += ` + ${gbp(paidIn)}`;
+  if (Number(paidOut)) text += ` − ${gbp(Math.abs(Number(paidOut)))}`;
+  return text;
+}
 
 function diffText(raw: string | undefined): string | null {
   if (raw === undefined) return null;
@@ -204,9 +233,13 @@ export function describe(e: Evidence): Described {
         comparison: {
           expectedLabel: "Should be",
           expected: gbp(n.expected),
-          shownLabel: "Shown",
+          expectedNote: balanceSum(n.previous_balance, n.paid_in, n.paid_out),
+          shownLabel: "Statement shows",
           shown: gbp(n.shown),
-          difference: diffText(n.difference),
+          shownNote: shortDate(d.date),
+          differenceLabel: "Unexplained",
+          difference: signedGbp(n.difference),
+          differenceNote: "No transaction on the statement explains it",
         },
         facts: [
           { label: "Balance on the line before", value: gbp(n.previous_balance) },
@@ -327,8 +360,8 @@ export function describe(e: Evidence): Described {
       return {
         title: "Very little everyday spending",
         facts: [
-          { label: "Payments out a month", value: n.payments_out_per_month ?? "–" },
-          { label: "Spending categories", value: n.spending_categories ?? "–" },
+          { label: "Payments out a month", value: count(n.payments_out_per_month) },
+          { label: "Spending categories", value: count(n.spending_categories) },
         ],
       };
     case "repeated_round_amounts":
@@ -336,7 +369,7 @@ export function describe(e: Evidence): Described {
         title: `The same round amount, again and again`,
         facts: [
           { label: "Amount", value: gbp(n.amount) },
-          { label: "Times in a row", value: n.run_length ?? "–" },
+          { label: "Times in a row", value: count(n.run_length) },
           ...(d.from ? [{ label: "From", value: shortDate(d.from) }] : []),
           ...(d.to ? [{ label: "To", value: shortDate(d.to) }] : []),
         ],
@@ -365,6 +398,12 @@ export function describe(e: Evidence): Described {
         ],
       };
   }
+}
+
+/** A count shown as a whole number ("50", never "49.6"). Money is formatted with gbp() instead. */
+function count(raw: string | undefined): string {
+  const n = Number(raw);
+  return raw === undefined || !Number.isFinite(n) ? "–" : Math.round(n).toLocaleString("en-GB");
 }
 
 function humanise(key: string): string {

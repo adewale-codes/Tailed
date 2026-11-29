@@ -34,6 +34,15 @@
   .landing-chip {
     animation: landing-chip 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
   }
+  /* The live checks screen's "Checking now" dot. */
+  .checking-dot {
+    animation: checking-dot 1s ease-in-out infinite;
+  }
+}
+@keyframes checking-dot {
+  50% {
+    opacity: 0.35;
+  }
 }
 @keyframes landing-rise {
   from {

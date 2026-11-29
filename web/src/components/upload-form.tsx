@@ -1,15 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import type { ApiError } from "@/lib/types";
 import { uploadAndStart } from "@/lib/upload";
 import { rememberUpload } from "@/lib/upload-store";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import { CloseIcon, DocumentIcon, Spinner, UploadIcon } from "./icons";
-import { StatePanel, buttonPrimary, buttonSecondary } from "./state-panel";
+import { CloseIcon, Spinner } from "./icons";
+import { StatePanel, buttonSecondary } from "./state-panel";
 
 const MAX_FILES = 12;
 const MAX_FILE_MB = 10;
@@ -17,6 +16,30 @@ const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const ACCEPTED_EXT = /\.(pdf|jpe?g|png)$/i;
 
 type Picked = { id: string; file: File };
+
+/** "Bank statement" or "Payslip" from the file name, when it says; otherwise the file type. */
+function fileKind(file: File): string {
+  if (/pay[-_ ]?slip/i.test(file.name)) return "Payslip";
+  if (/statement/i.test(file.name)) return "Bank statement";
+  return /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? "PDF" : "Photo";
+}
+
+function DropIcon() {
+  return (
+    <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" fill="none" className="text-accent">
+      <rect x="9" y="5" width="22" height="30" rx="4" stroke="currentColor" strokeWidth="2" />
+      <path d="M20 26V14M15 19l5-5 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function FileLinesIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M4 5h10M4 9h10M4 13h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -35,7 +58,7 @@ export function missingStep(fileCount: number, consent: boolean, rentOk: boolean
   if (fileCount === 0 && !consent) return "Add a document and tick the consent box";
   if (fileCount === 0) return "Add at least one document";
   if (!rentOk) return "Enter the monthly payment";
-  if (!consent) return "Tick the consent box to continue";
+  if (!consent) return "Tick the box above to continue";
   return null;
 }
 
@@ -158,17 +181,14 @@ export function UploadForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-8">
-      <div>
-        <label htmlFor={rentId} className="block font-medium text-ink">
+    <form onSubmit={onSubmit} noValidate className="space-y-[22px]">
+      <div className="max-w-80">
+        <label htmlFor={rentId} className="block text-[13px] font-medium text-muted">
           Monthly payment they&apos;re applying for
         </label>
-        <p id={rentHintId} className="mt-1 text-sm text-muted">
-          e.g. rent, a mortgage or a loan repayment
-        </p>
-        <div className="relative mt-2 max-w-60">
+        <div className="relative mt-1.5">
           <span
-            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted"
+            className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[15px] text-ink"
             aria-hidden="true"
           >
             £
@@ -178,28 +198,27 @@ export function UploadForm() {
             name="monthly_rent"
             inputMode="decimal"
             autoComplete="off"
-            placeholder="1,100"
+            placeholder="1,400"
             value={rent}
             onChange={(e) => setRent(e.target.value)}
             onBlur={() => setRentTouched(true)}
             aria-describedby={showRentError ? `${rentHintId} ${rentErrorId}` : rentHintId}
             aria-invalid={showRentError}
-            className="h-12 w-full rounded-lg border border-line bg-surface pl-7 pr-3 text-lg text-ink placeholder:text-muted/60 focus-visible:border-accent aria-invalid:border-risk"
+            className="h-11 w-full rounded-[10px] border border-line-strong bg-canvas pl-7 pr-3.5 text-[15px] text-ink placeholder:text-muted/70 focus-visible:border-accent aria-invalid:border-risk"
           />
         </div>
+        <p id={rentHintId} className="mt-1.5 text-[13px] text-muted">
+          e.g. rent, a mortgage or a loan repayment
+        </p>
         {showRentError ? (
-          <p id={rentErrorId} className="mt-2 text-sm text-risk">
+          <p id={rentErrorId} className="mt-1 text-sm text-risk">
             Enter the payment as a number, like 1100 or 1,100.50.
           </p>
         ) : null}
       </div>
 
       <fieldset>
-        <legend className="font-medium text-ink">Bank statements and payslips</legend>
-        <p className="mt-1 text-sm text-muted">
-          PDFs straight from the bank or employer work best. Photos are fine too. Up to {MAX_FILES}{" "}
-          files, {MAX_FILE_MB} MB each.
-        </p>
+        <legend className="sr-only">Bank statements and payslips</legend>
         <div
           onDragEnter={(e) => {
             e.preventDefault();
@@ -214,26 +233,28 @@ export function UploadForm() {
             setDragging(false);
             addFiles(e.dataTransfer.files);
           }}
-          className={`mt-3 flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors duration-150 sm:py-10 ${
-            dragging ? "border-accent bg-accent-soft" : "border-line bg-surface"
+          className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed px-6 py-9 text-center transition-colors duration-200 hover:border-accent hover:bg-accent-wash ${
+            dragging ? "border-accent bg-accent-soft" : "border-line-dashed bg-canvas"
           }`}
         >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent">
-            <UploadIcon />
-          </span>
-          <p className="mt-3 text-ink">
-            <span className="hidden sm:inline">Drag files here, or </span>
+          <DropIcon />
+          <p className="text-[17px] font-semibold text-ink">
+            <span className="hidden sm:inline">Drop bank statements and payslips here</span>
+            <span className="sm:hidden">Add bank statements and payslips</span>
+          </p>
+          <p className="text-sm text-muted">
+            PDFs work best · up to {MAX_FILES} files, {MAX_FILE_MB} MB each ·{" "}
+            <span className="hidden sm:inline">or </span>
             <button
               ref={browseRef}
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="min-h-11 font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+              className="min-h-11 font-semibold text-accent underline underline-offset-2 hover:text-accent-hover"
             >
-              <span className="sm:hidden">Choose files</span>
-              <span className="hidden sm:inline">browse your files</span>
+              <span className="sm:hidden">choose files</span>
+              <span className="hidden sm:inline">browse files</span>
             </button>
           </p>
-          <p className="text-sm text-muted">PDF, JPG or PNG</p>
           <input
             ref={inputRef}
             type="file"
@@ -260,30 +281,37 @@ export function UploadForm() {
         {files.length > 0 ? (
           <ul
             aria-label={`${files.length} file${files.length === 1 ? "" : "s"} to check`}
-            className="mt-4 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface"
+            className="mt-[22px] space-y-2.5"
           >
             <AnimatePresence initial={false}>
               {files.map(({ id, file }, index) => (
                 <motion.li
                   key={id}
-                  initial={reduce ? false : { opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
+                  initial={reduce ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={reduce ? undefined : { opacity: 0, height: 0 }}
                   transition={{ duration: 0.2 }}
                   className="overflow-hidden"
                 >
-                  <div className="flex items-center gap-3 py-2 pl-4 pr-2">
-                    <DocumentIcon className="h-5 w-5 shrink-0 text-muted" />
+                  <div className="flex items-center gap-3.5 rounded-xl border border-line-soft bg-surface py-2.5 pl-3.5 pr-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-[42px] w-[34px] shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-faint"
+                    >
+                      <FileLinesIcon />
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-ink">{file.name}</p>
-                      <p className="text-sm text-muted">{formatSize(file.size)}</p>
+                      <p className="truncate text-[15px] font-medium text-ink">{file.name}</p>
+                      <p className="text-[13px] text-muted">
+                        {fileKind(file)} · {formatSize(file.size)}
+                      </p>
                     </div>
                     <button
                       type="button"
                       data-remove-file={id}
                       onClick={() => removeFile(id, index)}
                       aria-label={`Remove ${file.name}`}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-risk-soft hover:text-risk"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-muted transition-colors duration-150 hover:bg-risk-soft hover:text-risk"
                     >
                       <CloseIcon />
                     </button>
@@ -295,22 +323,17 @@ export function UploadForm() {
         ) : null}
       </fieldset>
 
-      <div className="flex gap-3 rounded-xl border border-line bg-surface p-4">
+      <div className="flex items-start gap-3 rounded-[14px] border border-line-soft bg-canvas p-4">
         <input
           id={consentId}
           type="checkbox"
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
+          className="h-[22px] w-[22px] shrink-0 accent-accent"
         />
-        <label htmlFor={consentId} className="text-ink">
-          I have this person&apos;s permission to check these documents.
-          <span className="mt-1 block text-sm text-muted">
-            We delete the documents as soon as the check finishes, and the report after 24 hours.{" "}
-            <Link href="/privacy" className="text-accent underline underline-offset-4 hover:text-accent-hover">
-              How we handle data
-            </Link>
-          </span>
+        <label htmlFor={consentId} className="text-[15px] leading-normal text-ink">
+          I have this person&apos;s permission to check these documents, and I understand they&apos;re deleted as soon
+          as my report is ready.
         </label>
       </div>
 
@@ -320,16 +343,17 @@ export function UploadForm() {
         </div>
       ) : null}
 
-      <div>
+      <div className="flex flex-wrap items-center gap-4">
         <button
           type="submit"
           disabled={blocker !== null || submitting}
           aria-describedby={statusId}
-          className={`${buttonPrimary} w-full gap-2 sm:w-auto`}
+          className="inline-flex h-[54px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-accent px-7 text-base font-semibold text-surface transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-muted sm:w-auto"
         >
           {submitting ? <Spinner /> : null}
           {label}
         </button>
+        <span className="text-sm text-muted">Free during the beta · up to 3 checks a day</span>
         <p id={statusId} className="sr-only" aria-live="polite">
           {submitting
             ? "Uploading your documents."

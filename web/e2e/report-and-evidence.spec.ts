@@ -21,9 +21,9 @@ type ReportJson = {
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 900 } };
-// Feedback is sent on three reports: a "Yes" with an email, a "Not really" without one, and one with.
-const FEEDBACK: Partial<Record<Case, { vote: "Yes" | "Not really"; question: string; answer: string; email: boolean }>> = {
-  genuine: { vote: "Yes", question: "What helped most?", answer: "Seeing the problem on the page", email: true },
+// Feedback is sent on three reports: a "Yes, useful" with an email, a "Not really" without one, and one with.
+const FEEDBACK: Partial<Record<Case, { vote: "Yes, useful" | "Not really"; question: string; answer: string; email: boolean }>> = {
+  genuine: { vote: "Yes, useful", question: "What helped most?", answer: "Seeing the problem on the page", email: true },
   salary_mismatch: { vote: "Not really", question: "What went wrong?", answer: "It missed something I noticed", email: false },
   multiple_problems: { vote: "Not really", question: "What went wrong?", answer: "It missed something I noticed", email: true },
 };
@@ -37,7 +37,7 @@ async function runToReport(page: Page, c: Case): Promise<ReportJson> {
   await page.waitForURL(/\/check\//);
   await page.getByRole("link", { name: "View report" }).click({ timeout: 90_000 });
   await page.waitForURL(/\/report\/[^/]+$/);
-  await page.locator("[data-section=verdict]:visible h1").waitFor();
+  await page.locator("[data-section=verdict]:visible h2").waitFor();
   const id = page.url().split("/report/")[1];
   return page.evaluate(async (checkId) => (await fetch(`/api/checks/${checkId}`)).json(), id);
 }
@@ -54,7 +54,7 @@ for (const [i, c] of CASES.entries()) {
       // Verdict
       expect(r.verdict).toBe(expectedVerdict(c));
       const badge = { looks_good: "Looks good", needs_a_closer_look: "Needs a closer look", high_risk: "High risk" }[r.verdict];
-      await expect(page.locator("[data-section=verdict]:visible p").first()).toHaveText(badge!);
+      await expect(page.locator("[data-section=verdict]:visible [data-verdict-label]")).toHaveText(badge!);
 
       // not_checked is shown honestly, never hidden
       if (r.checks.some((x) => x.status === "not_checked")) {
@@ -67,7 +67,8 @@ for (const [i, c] of CASES.entries()) {
       // Affordability bar fills to the reported percentage once scrolled into view
       const bar = page.locator('[role=img][aria-label^="The monthly payment is"]:visible > div');
       await bar.scrollIntoViewIfNeeded();
-      const pct = Number(r.affordability.rent_pct_of_payslip_net ?? r.affordability.rent_pct_of_account_income);
+      // The bar shows the share of money paid in, or of payslip take-home pay when there's none.
+      const pct = Number(r.affordability.rent_pct_of_account_income ?? r.affordability.rent_pct_of_payslip_net);
       await expect
         .poll(async () =>
           bar.evaluate((el) => (el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width) * 100),
@@ -77,7 +78,7 @@ for (const [i, c] of CASES.entries()) {
 
       // One evidence link per flagged check
       const flagged = r.checks.filter((x) => x.status === "flag");
-      const links = page.getByRole("link", { name: /See (it on the page|the evidence)/ });
+      const links = page.getByRole("link", { name: /Show me (on the document|the evidence)/ });
       await expect(links).toHaveCount(flagged.length);
 
       if (flagged.length) {
@@ -136,7 +137,7 @@ for (const [i, c] of CASES.entries()) {
       const fb = FEEDBACK[c];
       if (fb) {
         await page.goto(`/report/${report.id}`);
-        await page.locator("[data-section=verdict]:visible h1").waitFor();
+        await page.locator("[data-section=verdict]:visible h2").waitFor();
         await page.getByRole("button", { name: fb.vote, exact: true }).click();
         await expect(visible(page, page.getByText(fb.question))).toBeVisible();
         await visible(page, page.getByLabel(fb.answer)).check();

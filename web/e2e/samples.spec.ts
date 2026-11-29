@@ -39,6 +39,8 @@ test.describe("samples on a phone", () => {
       const card = section.locator(`[data-sample=${s.id}]`);
       await expect(card.getByRole("heading", { level: 3 })).toHaveText(s.title);
       await expect(card).toContainText(s.verdict);
+      // The documents sit behind "5 documents · open any of them first", as on the approved screen.
+      await card.getByText("5 documents · open any of them first").click();
       const links = card.getByRole("list", { name: `Documents in “${s.title}”` }).getByRole("link");
       await expect(links).toHaveCount(5);
       for (const link of await links.all()) {
@@ -92,8 +94,8 @@ test.describe("samples on a desktop", () => {
       await expect(notice).toContainText("Sample");
       await expect(notice).toContainText(`“${s.title}” sample`);
       await expect(notice).toContainText("The documents are made up");
-      await expect(page.locator("[data-section=verdict]:visible p").first()).toHaveText(s.verdict);
-      const links = page.getByRole("link", { name: /See (it on the page|the evidence)/ });
+      await expect(page.locator("[data-section=verdict]:visible [data-verdict-label]")).toHaveText(s.verdict);
+      const links = page.getByRole("link", { name: /Show me (on the document|the evidence)/ });
       await expect(links).toHaveCount(s.flags);
 
       if (s.flags) {

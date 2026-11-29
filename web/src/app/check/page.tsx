@@ -11,64 +11,78 @@ export const metadata: Metadata = {
     "Upload bank statements and payslips and get a free verification report in about two minutes, with the evidence for every finding.",
 };
 
+const PRIVACY = [
+  "No account needed",
+  "Documents deleted once the report is ready",
+  "Report link expires after 24 hours",
+  "You make the decision, we show the evidence",
+];
+
+// Layout from the approved "Upload + samples" screen: a wide column (form, then samples) and a
+// narrow one ("What we check", "Your privacy, simply") that drops below it on phones.
 export default function CheckPage() {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-12 lg:flex-row lg:items-start">
-      <div className="min-w-0 lg:flex-[2]">
-        <h1 className="text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">
-          Verify bank statements and payslips
-        </h1>
-        <p className="mt-3 max-w-xl text-lg text-muted">
-          Upload the documents and get a free verification report in about two minutes. Tallied checks whether
-          everything adds up, flags documents that look edited or AI-generated, and shows you the evidence.
-        </p>
-        <a
-          href="#samples"
-          className="mt-3 inline-flex min-h-11 items-center gap-2 font-medium text-accent underline-offset-4 hover:text-accent-hover hover:underline"
-        >
-          No documents to hand? Try a sample <span aria-hidden="true">↓</span>
-        </a>
+    <div className="mx-auto flex max-w-[1120px] flex-wrap gap-12">
+      <div className="min-w-0 flex-[999_1_560px] space-y-7">
+        <div className="space-y-3.5">
+          <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight text-ink sm:text-5xl">
+            Verify bank statements and payslips
+          </h1>
+          <p className="max-w-[600px] text-lg leading-relaxed text-muted">
+            For a rental application, a loan, a new customer, or anything else where someone&apos;s income matters.
+            Upload the documents and get a free, plain-English report in about two minutes, with every flag shown on
+            the document.
+          </p>
+          <a
+            href="#samples"
+            className="inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-accent hover:text-accent-hover"
+          >
+            No documents to hand? Try a sample <span aria-hidden="true">↓</span>
+          </a>
+        </div>
         {/* The form and the samples always start fresh, even when the page is shown again from the
             router's cache or the browser's back/forward cache. */}
         <FreshOnReturn>
-          <div className="mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-8">
+          <div className="rounded-[20px] border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(27,42,65,0.04),0_12px_32px_rgba(27,42,65,0.05)] sm:p-7">
             <UploadForm />
           </div>
           <SampleSection />
         </FreshOnReturn>
       </div>
 
-      <aside className="min-w-0 space-y-5 lg:sticky lg:top-6 lg:flex-1" aria-label="About the check">
-        <section aria-labelledby="what-we-check" className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
-          <h2 id="what-we-check" className="text-xl font-semibold text-ink">
+      <aside className="min-w-0 flex-[1_1_300px] space-y-5" aria-label="About the check">
+        <section aria-labelledby="what-we-check" className="rounded-[20px] border border-line bg-surface p-6">
+          <h2 id="what-we-check" className="text-[22px] font-semibold text-ink">
             What we check
           </h2>
           <ul className="mt-4 space-y-4">
             {CHECKS.map((c) => (
-              <li key={c.title} className="flex gap-3">
+              <li key={c.title} className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-good-soft text-good"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-good-soft text-good"
                 >
-                  <TickIcon className="h-3.5 w-3.5" />
+                  <TickIcon className="h-3 w-3" />
                 </span>
                 <div>
-                  <p className="font-medium text-ink">{c.title}</p>
-                  <p className="text-sm text-muted">{c.body}</p>
+                  <p className="text-[15px] font-semibold text-ink">{c.title}</p>
+                  <p className="text-sm leading-snug text-muted">{c.body}</p>
                 </div>
               </li>
             ))}
           </ul>
         </section>
-        <section aria-labelledby="privacy-simply" className="rounded-2xl bg-accent-soft p-5 sm:p-6">
+        <section aria-labelledby="privacy-simply" className="rounded-[20px] bg-accent-soft px-6 py-[22px]">
           <h2 id="privacy-simply" className="font-sans text-base font-semibold text-accent-hover">
             Your privacy, simply
           </h2>
-          <ul className="mt-3 space-y-2 text-sm text-ink">
-            <li>No account needed.</li>
-            <li>Documents are deleted as soon as the check finishes.</li>
-            <li>The report is deleted after 24 hours.</li>
-            <li>You make the decision. We show the evidence.</li>
+          <ul className="mt-3 space-y-3 text-sm text-ink">
+            {PRIVACY.map((line) => (
+              <li key={line}>
+                <span aria-hidden="true">✓ </span>
+                {line}
+              </li>
+            ))}
           </ul>
         </section>
       </aside>

@@ -11,7 +11,7 @@ look nothing like day-to-day banking.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.checks.models import CheckResult, DocumentInput, Evidence
 from app.checks.util import gbp, plural, statements
@@ -55,11 +55,14 @@ def check_looks_like_real_life(docs: list[DocumentInput]) -> CheckResult:
     months = max(Decimal(days) / Decimal("30.44"), Decimal(1))
     outgoing = [(d, t) for d, s in stmts for t in s.transactions if t.paid_out]
     per_month = (Decimal(len(outgoing)) / months).quantize(Decimal("0.1"))
+    # A count of payments reads as a whole number ("about 50", not "about 49.6"). The rule below
+    # still compares the unrounded figure, so the result is the same as before.
+    shown_per_month = per_month.quantize(Decimal("1"), ROUND_HALF_UP)
     categories = {c for _, t in outgoing if (c := _category(t.description))}
     if per_month < MIN_OUTGOING_PER_MONTH and len(categories) < MIN_CATEGORIES:
         evidence.append(Evidence.at(
             "little_everyday_spending", stmts[0][0].file, [], flag=True,
-            numbers={"payments_out_per_month": per_month,
+            numbers={"payments_out_per_month": shown_per_month,
                      "spending_categories": Decimal(len(categories))}))
 
     # Runs of identical round amounts, in date order across all statements
@@ -78,13 +81,13 @@ def check_looks_like_real_life(docs: list[DocumentInput]) -> CheckResult:
         return CheckResult(
             id="looks_like_real_life", number=5, status="pass",
             title="Spending looks like everyday life",
-            explanation=f"The statements show about {per_month} payments out a month across "
+            explanation=f"The statements show about {shown_per_month} payments a month across "
                         f"{plural(len(categories), 'everyday category', 'everyday categories')}, with "
                         "no unusual runs of identical round amounts.")
     first = evidence[0]
     if first.kind == "little_everyday_spending":
         explanation = (f"The statements show only about {first.numbers['payments_out_per_month']} "
-                       "payments out a month and almost no everyday spending such as food, travel "
+                       "payments a month and almost no everyday spending such as food, travel "
                        "or bills.")
     else:
         explanation = (f"There's a run of {int(first.numbers['run_length'])} transactions in a row "

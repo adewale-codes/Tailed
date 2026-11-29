@@ -6,6 +6,9 @@ matters:
   - Every number in its text must be one the engine produced for that check (or, for the
     summary, anywhere in the report). Text that quotes any other number is thrown away and the
     engine's own wording is used for that check.
+  - Its text must not assume what the applicant is applying for (a tenancy, an offer, rent...).
+    Text that does is thrown away in the same way. Tallied is used for loans, onboarding and HR
+    as well as lettings.
   - It is only sent check IDs, statuses, the engine's sentences and the numbers. Names, file
     names and transaction descriptions are never sent.
 If Claude is unavailable, the engine's wording is used and the report is still complete.
@@ -84,9 +87,9 @@ HEADLINES = {
 }
 
 SYSTEM_PROMPT = """You write the wording for a document verification report. The reader is \
-checking a UK applicant's bank statements and payslips before a decision such as a tenancy, a \
-loan, finance, a mortgage or a job, and you don't know which. A rules engine has already checked \
-the documents. You rewrite its findings in plain, calm, friendly British English.
+checking a UK applicant's bank statements and payslips before deciding whether to go ahead with \
+them. You don't know what the decision is about, so write for any use. A rules engine has already \
+checked the documents. You rewrite its findings in plain, calm, friendly British English.
 
 Rules:
 - Never change, round, add or calculate numbers. Only use numbers that appear in the input for \
@@ -97,7 +100,8 @@ not proof of fraud. "not_checked" means we couldn't check it, never that it pass
 means the check found nothing wrong.
 - Don't name people, companies or documents; you haven't been given them.
 - Call the person "the applicant". Don't assume what they are applying for: never mention \
-tenants, landlords, rent, lenders or loans. monthly_rent in the input is the monthly payment \
+tenants, tenancies, landlords, letting, rent, property, offers, lenders or loans. Say "before \
+going ahead", never "before making an offer". monthly_rent in the input is the monthly payment \
 they are applying for; call it "the monthly payment".
 - title: up to 8 words. explanation: one or two short sentences. next_steps: 0 to 3 short, \
 practical actions for whoever is checking the documents (none for a pass).
@@ -179,6 +183,20 @@ def report_numbers(report: Report) -> set[Decimal]:
 
 def uses_only(texts: list[str], allowed: set[Decimal]) -> bool:
     return all(numbers_in(t) <= allowed for t in texts)
+
+
+# Wording that assumes the check is for a let. The engine's own wording never uses these.
+LETTINGS_WORDS = re.compile(
+    # Whole words only (\b at both ends). "letting" alone is ordinary English ("letting you know"),
+    # so only "lettings" and "letting/let agent(s)/agency" count.
+    r"\b(tenan(?:t|ts|cy|cies)|landlords?|lettings|let(?:ting)? agen(?:t|ts|cy|cies)|rent|rental|rents|"
+    r"property|properties|(?:make|making|made) (?:an |the )?offer)\b",
+    re.IGNORECASE)
+
+
+def neutral(texts: list[str]) -> bool:
+    """True when none of the texts assumes the check is for a tenancy."""
+    return not any(LETTINGS_WORDS.search(t) for t in texts)
 
 
 # ---------------------------------------------------------------------------
@@ -268,14 +286,20 @@ def apply_wording(report: Report, writer: WordingWriter = call_claude_wording) -
         if not uses_only(texts, allowed_numbers(check)):
             log.warning("wording.ai.rejected check=%s reason=numbers", check.id)
             continue
+        if not neutral(texts):
+            log.warning("wording.ai.rejected check=%s reason=lettings_words", check.id)
+            continue
         check.display = Wording(title=suggestion.title, explanation=suggestion.explanation,
                                 next_steps=suggestion.next_steps[:3])
         used_ai = True
 
-    if uses_only([ai.headline, ai.summary, *ai.next_steps], report_numbers(report)):
+    summary_texts = [ai.headline, ai.summary, *ai.next_steps]
+    if not uses_only(summary_texts, report_numbers(report)):
+        log.warning("wording.ai.rejected check=summary reason=numbers")
+    elif not neutral(summary_texts):
+        log.warning("wording.ai.rejected check=summary reason=lettings_words")
+    else:
         worded.summary = Wording(title=ai.headline, explanation=ai.summary, next_steps=ai.next_steps[:3])
         used_ai = True
-    else:
-        log.warning("wording.ai.rejected check=summary reason=numbers")
     worded.wording_source = "ai" if used_ai else "engine"
     return worded

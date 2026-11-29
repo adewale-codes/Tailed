@@ -547,3 +547,104 @@ def test_ai_prompt_asks_for_neutral_wording() -> None:
     prompt = wording.SYSTEM_PROMPT
     assert "the applicant" in prompt and "the monthly payment" in prompt
     assert "landlords and letting agents" not in prompt and "tenant-referencing" not in prompt
+    assert "before going ahead" in prompt
+    assert "such as a tenancy" not in prompt  # no hint that the decision is a let
+
+
+def _lettings_writer(payload: dict) -> str:
+    """Pretends to be Claude slipping into lettings wording on one check and in the summary."""
+    data = json.loads(_faithful_writer(payload))
+    for c in data["checks"]:
+        if c["id"] == "balances_add_up":
+            c["explanation"] = "Ask the tenant about this before you offer the tenancy."
+    data["summary"] = "Three things don't add up. We'd verify them before making an offer."
+    return json.dumps(data)
+
+
+def test_ai_wording_that_assumes_a_tenancy_is_replaced_by_engine_wording(caplog) -> None:
+    engine = run_checks(docs("edited_balance"), RENT, REGISTRY)
+    with caplog.at_level("WARNING", logger="app.report.wording"):
+        worded = apply_wording(engine, writer=_lettings_writer)
+    by_id = {c.id: c for c in worded.checks}
+    # The check with tenancy wording keeps the engine's own wording; the others use the AI's.
+    assert by_id["balances_add_up"].display.title == by_id["balances_add_up"].title
+    assert by_id["names_match"].display.title.startswith("Friendly:")
+    # The summary that said "before making an offer" falls back to the engine's headline.
+    assert worded.summary == wording.HEADLINES[worded.verdict]
+    assert worded.verdict == engine.verdict
+    assert [c.status for c in worded.checks] == [c.status for c in engine.checks]
+    lines = [r.getMessage() for r in caplog.records]
+    assert "wording.ai.rejected check=balances_add_up reason=lettings_words" in lines
+    assert "wording.ai.rejected check=summary reason=lettings_words" in lines
+    assert not any("tenant" in line or "offer" in line for line in lines)  # reason codes only
+
+
+@pytest.mark.parametrize(("text", "flagged"), [
+    ("We'd verify them before making an offer.", True),
+    ("Ask the tenant for the original statement.", True),
+    ("The landlord should call the employer.", True),
+    ("Rent is a large share of income.", True),
+    ("Check with the letting agent.", True),
+    ("We'd verify them before going ahead.", False),
+    ("The current balance follows from the line before.", False),
+    ("Its parent company is registered.", False),
+    ("The file was properly saved.", False),
+])
+def test_lettings_words(text: str, flagged: bool) -> None:
+    assert wording.neutral([text]) is not flagged
+
+
+def test_all_fixed_wording_passes_the_lettings_guard() -> None:
+    texts = []
+    for headline in wording.HEADLINES.values():
+        texts += [headline.title, headline.explanation, *headline.next_steps]
+    for steps in wording.NEXT_STEPS.values():
+        for lines in steps.values():
+            texts += lines
+    for case in CASES:
+        for c in run_checks(docs(case), RENT, REGISTRY).checks:
+            texts += [c.title, c.explanation]
+    assert [t for t in texts if not wording.neutral([t])] == []
+
+
+@pytest.mark.parametrize(("word", "falls_back"), [
+    ("current", False),
+    ("different", False),
+    ("parent", False),
+    ("properly", False),
+    ("letting you know", False),
+    ("rent", True),
+    ("tenant", True),
+    ("landlord", True),
+    ("making an offer", True),
+])
+def test_lettings_guard_matches_whole_words_only(word: str, falls_back: bool) -> None:
+    """An AI sentence is replaced by the engine's wording only for real lettings words."""
+    sentence = f"We noticed something about the {word} on this statement."
+
+    def writer(payload: dict) -> str:
+        data = json.loads(_faithful_writer(payload))
+        for c in data["checks"]:
+            if c["id"] == "balances_add_up":
+                c["explanation"] = sentence
+        return json.dumps(data)
+
+    engine = run_checks(docs("edited_balance"), RENT, REGISTRY)
+    check = next(c for c in apply_wording(engine, writer=writer).checks if c.id == "balances_add_up")
+    if falls_back:
+        assert check.display.explanation == check.explanation  # the engine's own wording
+    else:
+        assert check.display.explanation == sentence  # the AI's sentence is kept
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_payment_counts_are_whole_numbers(case: str) -> None:
+    """"about 50 payments a month", never "about 49.6": counts are shown as whole numbers."""
+    c = check(run_checks(docs(case), RENT, REGISTRY), "looks_like_real_life")
+    if "payments a month" in c.explanation:
+        assert re.search(r"about \d+ payments a month", c.explanation), c.explanation
+        assert not re.search(r"\d+\.\d+ payments", c.explanation)
+    for e in c.evidence:
+        if "payments_out_per_month" in e.numbers:
+            shown = e.numbers["payments_out_per_month"]
+            assert shown == shown.to_integral_value()

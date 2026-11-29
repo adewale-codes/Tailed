@@ -36,7 +36,7 @@ test.describe("upload screen and live checks", () => {
     await expect(page.locator("[data-remove-file]")).toHaveCount(5);
     await expect(submit).toHaveText("Enter the monthly payment");
     await visible(page, page.getByLabel("Monthly payment they're applying for")).fill("1,100");
-    await expect(submit).toHaveText("Tick the consent box to continue");
+    await expect(submit).toHaveText("Tick the box above to continue");
     await expect(submit).toBeDisabled();
     await submit.click({ force: true }).catch(() => {});
     expect(posts, "still nothing sent without consent").toEqual([]);
@@ -187,7 +187,7 @@ test.describe("desktop", () => {
     await page.getByLabel("Monthly payment they're applying for").focus();
     await page.keyboard.type("950");
     const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: /browse your files/ }).focus();
+    await page.getByRole("button", { name: /browse files/ }).focus();
     await page.keyboard.press("Enter");
     await (await chooser).setFiles(genuine.slice(0, 2));
     await expect(page.locator("[data-remove-file]")).toHaveCount(2);
@@ -208,9 +208,9 @@ test.describe("desktop", () => {
     await fillUpload(page, genuine);
     await page.locator('button[type="submit"]').click();
     await page.waitForURL(/\/check\//);
-    await expect(page.locator("figure > div.border-accent")).toHaveCount(1, { timeout: 3_000 });
+    await expect(page.locator("[data-scan-line]")).toHaveCount(1, { timeout: 3_000 });
     await page.getByRole("link", { name: "View report" }).waitFor({ timeout: 90_000 });
-    await expect(page.locator("figure > div.border-accent")).toHaveCount(0);
+    await expect(page.locator("[data-scan-line]")).toHaveCount(0);
     await context.close();
   });
 });

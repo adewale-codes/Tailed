@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiError, CheckStatus, Progress } from "@/lib/types";
 import { UNREADABLE_CODES } from "@/lib/types";
+import { CHECKS } from "@/lib/checks";
 import { recallUpload } from "@/lib/upload-store";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { AlertIcon, DashIcon, Spinner, TickIcon } from "./icons";
@@ -18,10 +19,10 @@ type Problem =
   | { kind: "expired"; message: string }
   | { kind: "server"; message: string };
 
-const RESULT: Record<CheckStatus, { text: string; badge: string; Icon: typeof TickIcon }> = {
-  pass: { text: "Looks fine", badge: "bg-good-soft text-good", Icon: TickIcon },
-  flag: { text: "Worth a closer look", badge: "bg-closer-soft text-closer", Icon: AlertIcon },
-  not_checked: { text: "Couldn't check", badge: "bg-canvas text-muted", Icon: DashIcon },
+const RESULT: Record<CheckStatus, { text: string; badge: string; tone: string; Icon: typeof TickIcon }> = {
+  pass: { text: "Looks fine", badge: "bg-good-soft text-good", tone: "text-good", Icon: TickIcon },
+  flag: { text: "Worth a closer look", badge: "bg-closer-soft text-closer", tone: "text-closer", Icon: AlertIcon },
+  not_checked: { text: "Couldn't check", badge: "bg-canvas text-muted", tone: "text-muted", Icon: DashIcon },
 };
 
 /** 0-100. Reading is the first 30%, the checks the next 60%, writing the report the rest. */
@@ -119,31 +120,43 @@ export function CheckingScreen({ id }: { id: string }) {
       : "";
 
   return (
-    <div>
-      <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-        {done ? "The checks are done" : "Checking the documents"}
-      </h1>
-      <p className="mt-2 text-lg text-muted">
-        {done
-          ? "Your report is ready."
-          : "This usually takes under a minute. You can keep this page open while we work."}
-      </p>
+    <div className="mx-auto max-w-[1056px] space-y-8">
+      <div className="space-y-2.5">
+        <p className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent-hover">
+          <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-accent ${done ? "" : "checking-dot"}`} />
+          {done ? "Done" : "Checking now"}
+        </p>
+        <h1 className="text-[32px] font-semibold leading-tight text-ink sm:text-[40px]">
+          {done ? "Your report is ready" : "Reading your documents"}
+        </h1>
+        <p className="text-[17px] text-muted">
+          {done
+            ? "All the checks are done. Open the report to see what we found."
+            : "Usually under two minutes. Keep this page open and your report will appear here."}
+        </p>
+      </div>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
 
-      <div className="mt-6 grid gap-6 sm:mt-8 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <DocumentPreview id={id} progress={progress} localUrl={upload?.previewUrl ?? null} scanning={running} />
+      <div className="flex flex-wrap items-start gap-8">
+        <DocumentPreview
+          id={id}
+          progress={progress}
+          localUrl={upload?.previewUrl ?? null}
+          names={upload?.names}
+          scanning={running}
+        />
 
-        <div className="min-w-0">
-          <ProgressBar percent={percent} label={stageText(progress)} />
+        <div className="min-w-0 flex-[1_1_380px] space-y-5">
+          <ProgressBar percent={percent} label={stageText(progress)} count={progress?.checks.length ?? 7} />
 
-          <ol className="mt-5 divide-y divide-line rounded-xl border border-line bg-surface" aria-label="The checks">
+          <ol className="overflow-hidden rounded-2xl border border-line bg-surface" aria-label="The checks">
             {(progress?.checks ?? placeholderChecks()).map((check) => (
               <CheckRow
                 key={check.id}
                 number={check.number}
-                label={check.label}
+                label={CHECKS[check.number - 1]?.title ?? check.label}
                 status={check.status}
                 active={progress?.status === "checking" && !check.done}
               />
@@ -151,7 +164,7 @@ export function CheckingScreen({ id }: { id: string }) {
           </ol>
 
           {unreadable.length > 0 ? (
-            <div className="mt-5 rounded-xl border border-closer/30 bg-closer-soft p-4 text-ink" role="status">
+            <div className="rounded-xl border border-closer/30 bg-closer-soft p-4 text-ink" role="status">
               <p className="font-medium">
                 We couldn&apos;t read {unreadable.length === 1 ? "one file" : `${unreadable.length} files`}, so
                 we&apos;re checking the rest.
@@ -173,10 +186,14 @@ export function CheckingScreen({ id }: { id: string }) {
                 initial={reduce ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3 }}
-                className="mt-6"
               >
-                <Link ref={reportLinkRef} href={`/report/${id}`} className={`${buttonPrimary} w-full sm:w-auto`}>
+                <Link
+                  ref={reportLinkRef}
+                  href={`/report/${id}`}
+                  className="flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-accent text-base font-semibold text-surface transition-colors duration-150 hover:bg-accent-hover"
+                >
                   View report
+                  <ArrowIcon />
                 </Link>
               </motion.div>
             ) : null}
@@ -187,29 +204,29 @@ export function CheckingScreen({ id }: { id: string }) {
   );
 }
 
+function ArrowIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function fileName(names: string[] | undefined, key: string): string {
   return names?.[Number(key) - 1] ?? `File ${key}`;
 }
 
 function placeholderChecks(): Progress["checks"] {
-  return [
-    "Balances add up",
-    "Payslips match the bank statements",
-    "Payslip tax looks realistic",
-    "Employer is a real company",
-    "Spending looks like everyday life",
-    "Names match",
-    "Files haven't been edited",
-  ].map((label, i) => ({ id: `pending-${i}`, number: i + 1, label, done: false, status: null }));
+  return CHECKS.map((c, i) => ({ id: `pending-${i}`, number: i + 1, label: c.title, done: false, status: null }));
 }
 
-function ProgressBar({ percent, label }: { percent: number; label: string }) {
+function ProgressBar({ percent, label, count }: { percent: number; label: string; count: number }) {
   const reduce = usePrefersReducedMotion();
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3 text-sm">
-        <span className="font-medium text-ink">{label}</span>
-        <span className="tabular-nums text-muted">{percent}%</span>
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-3 text-sm text-muted">
+        <span>{label}</span>
+        <span>{count} checks</span>
       </div>
       <div
         role="progressbar"
@@ -218,7 +235,7 @@ function ProgressBar({ percent, label }: { percent: number; label: string }) {
         aria-valuemax={100}
         aria-valuenow={percent}
         aria-valuetext={`${percent}%, ${label}`}
-        className="mt-2 h-2 overflow-hidden rounded-full bg-line"
+        className="h-2 overflow-hidden rounded-full bg-line-soft"
       >
         {reduce ? (
           // Reduced motion: a plain bar set straight to its value, no animation calls at all.
@@ -250,7 +267,7 @@ function CheckRow({
   const result = status ? RESULT[status] : null;
   const reduce = usePrefersReducedMotion();
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3.5 border-b border-line-soft px-5 py-4 last:border-b-0">
       <span className="relative flex h-7 w-7 shrink-0 items-center justify-center">
         <AnimatePresence mode="wait" initial={false}>
           {result ? (
@@ -262,26 +279,32 @@ function CheckRow({
               transition={{ duration: 0.25, ease: "easeOut" }}
               className={`flex h-7 w-7 items-center justify-center rounded-full ${result.badge}`}
             >
-              <result.Icon />
+              <result.Icon className="h-3.5 w-3.5" />
             </motion.span>
           ) : (
             <motion.span
               key="waiting"
               exit={reduce ? undefined : { opacity: 0, scale: 0.6 }}
               transition={{ duration: 0.15 }}
-              className={`flex h-7 w-7 items-center justify-center rounded-full ${active ? "text-accent" : "text-line"}`}
+              className="flex h-7 w-7 items-center justify-center"
             >
-              {active ? <Spinner className="h-5 w-5" /> : <span className="h-2.5 w-2.5 rounded-full bg-line" />}
+              {active ? (
+                <Spinner className="h-7 w-7 text-accent" />
+              ) : (
+                <span className="h-7 w-7 rounded-full border-2 border-line" />
+              )}
             </motion.span>
           )}
         </AnimatePresence>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="sr-only">Check {number}: </span>
-        <span className="text-ink">{label}</span>
-      </span>
-      <span className={`shrink-0 text-right text-sm ${result ? "text-ink" : "text-muted"}`}>
-        {result ? result.text : active ? "Checking…" : "Waiting"}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-semibold text-ink">
+          <span className="sr-only">Check {number}: </span>
+          {label}
+        </span>
+        <span className={`text-sm ${result ? result.tone : "text-muted"}`}>
+          {result ? result.text : active ? "Checking…" : "Waiting"}
+        </span>
       </span>
     </li>
   );
@@ -291,44 +314,67 @@ function DocumentPreview({
   id,
   progress,
   localUrl,
+  names,
   scanning,
 }: {
   id: string;
   progress: Progress | null;
   localUrl: string | null;
+  names: string[] | undefined;
   scanning: boolean;
 }) {
   const reduce = usePrefersReducedMotion();
   const preview = progress?.preview;
   const src = preview ? `/api/checks/${id}/pages/${preview.file}/${preview.page}` : localUrl;
   const [loaded, setLoaded] = useState<string | null>(null);
+  const total = progress?.documents.total ?? names?.length ?? 0;
+  const read = progress?.documents.read ?? 0;
+  const title = preview ? fileName(names, preview.file) : (names?.[0] ?? "Your documents");
 
   return (
-    <figure className="relative mx-auto aspect-[1/1.414] w-full max-w-36 overflow-hidden rounded-lg border border-line bg-surface shadow-sm sm:max-w-none">
-      <SkeletonPage />
-      {src ? (
-        // A rendered page from our own API (or the user's own photo); next/image adds nothing here.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          onLoad={() => setLoaded(src)}
-          className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300 ${
-            loaded === src ? "opacity-100" : "opacity-0"
-          }`}
-        />
-      ) : null}
-      {scanning && !reduce ? (
-        <motion.div
-          aria-hidden="true"
-          className="absolute inset-x-0 h-12 border-b-2 border-accent bg-accent/10"
-          initial={{ top: "-3rem" }}
-          animate={{ top: "100%" }}
-          transition={{ duration: 2.4, ease: "easeInOut", repeat: Infinity, repeatDelay: 0.3 }}
-        />
-      ) : null}
-      <figcaption className="sr-only">Preview of the first document</figcaption>
-    </figure>
+    <section
+      aria-label="Document being read"
+      className="relative min-w-0 flex-[1_1_420px] overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(27,42,65,0.04),0_18px_40px_rgba(27,42,65,0.07)] sm:p-7"
+    >
+      <div className="flex items-baseline justify-between gap-3 border-b border-line-soft pb-3.5">
+        <span className="truncate font-serif text-lg font-semibold text-ink">{title}</span>
+        {preview ? <span className="shrink-0 text-[13px] text-muted">Page {preview.page}</span> : null}
+      </div>
+      <figure className="relative mx-auto mt-4 aspect-[1/1.414] w-full max-w-sm overflow-hidden rounded-lg border border-line-soft bg-surface">
+        <SkeletonPage />
+        {src ? (
+          // A rendered page from our own API (or the user's own photo); next/image adds nothing here.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt=""
+            onLoad={() => setLoaded(src)}
+            className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-300 ${
+              loaded === src ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ) : null}
+        {scanning && !reduce ? (
+          <motion.div
+            aria-hidden="true"
+            data-scan-line
+            className="absolute inset-x-0 h-0.5 bg-accent shadow-[0_0_0_6px_rgba(15,110,110,0.10),0_0_24px_8px_rgba(15,110,110,0.18)]"
+            initial={{ top: "0%" }}
+            animate={{ top: "100%" }}
+            transition={{ duration: 2.8, ease: "easeInOut", repeat: Infinity, repeatType: "reverse" }}
+          />
+        ) : null}
+        <figcaption className="sr-only">Preview of the document being read</figcaption>
+      </figure>
+      <div className="mt-4 flex justify-between gap-3 text-[13px] text-muted">
+        <span>
+          {total ? `${read} of ${total} document${total === 1 ? "" : "s"} read` : "Getting started"}
+        </span>
+        <span>
+          {total} document{total === 1 ? "" : "s"}
+        </span>
+      </div>
+    </section>
   );
 }
 

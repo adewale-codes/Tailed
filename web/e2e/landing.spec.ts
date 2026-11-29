@@ -141,7 +141,7 @@ test.describe("upload page wording", () => {
     await page.goto("/check");
     const payment = visible(page, page.getByLabel("Monthly payment they're applying for"));
     await expect(payment).toHaveAccessibleDescription("e.g. rent, a mortgage or a loan repayment");
-    await expect(visible(page, page.getByLabel("I have this person's permission to check these documents."))).toBeVisible();
+    await expect(visible(page, page.getByLabel(/^I have this person's permission to check these documents/))).toBeVisible();
     expect(await page.locator("main").innerText()).not.toMatch(TENANCY);
     // The only questions on the page: the payment, the documents and consent.
     await expect(page.locator("main input:not([type=file]):visible")).toHaveCount(2);
@@ -164,6 +164,10 @@ test.describe("upload page wording", () => {
     await expect(visible(page, page.locator("[data-sample-notice]"))).toContainText("the applicant, their employer");
     await expect(visible(page, page.getByText(/The monthly payment of £1,100/))).toBeVisible();
     await expect(visible(page, page.getByRole("heading", { name: "Suggested next steps" }))).toBeVisible();
-    expect(await page.locator("main").innerText()).not.toMatch(TENANCY);
+    // The affordability rule of thumb names who uses it, on purpose; nothing else may assume a tenancy.
+    const rule = "Many lenders and landlords look for 40% or less.";
+    const text = await page.locator("main").innerText();
+    expect(text).toContain(rule);
+    expect(text.replace(rule, "")).not.toMatch(TENANCY);
   });
 });

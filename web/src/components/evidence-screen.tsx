@@ -19,7 +19,7 @@ import {
   track,
 } from "@/lib/report";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import { AlertIcon, Spinner } from "./icons";
+import { Spinner } from "./icons";
 import { ReportProblem } from "./report-problem";
 import { SampleNotice } from "./sample-notice";
 import { StatePanel, buttonPrimary } from "./state-panel";
@@ -89,23 +89,18 @@ function EvidenceView({ report, initialId }: { report: Report; initialId: string
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <Link
-        href={`/report/${report.id}`}
-        className="inline-flex min-h-11 items-center gap-1 font-medium text-accent underline-offset-4 hover:text-accent-hover hover:underline"
-      >
-        <span aria-hidden="true">←</span> Back to the report
-      </Link>
+    <div className="mx-auto max-w-[1100px]">
+      {/* "Back to your report" sits in the site header on this page, as on the approved screen. */}
       {report.sample ? (
-        <div className="mt-3">
+        <div className="mb-5">
           <SampleNotice sample={report.sample} />
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
+      <div className="flex flex-wrap items-start gap-7">
         <FindingsNav findings={findings} selected={selected} onSelect={select} tone={tone} />
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex-[999_1_560px]">
           <FindingDetail
             key={selected.id}
             report={report}
@@ -117,6 +112,10 @@ function EvidenceView({ report, initialId }: { report: Report; initialId: string
       </div>
     </div>
   );
+}
+
+function where(f: Finding): string {
+  return `${fileLabel(f.file)}${f.evidence.page ? ` · page ${f.evidence.page}` : ""}`;
 }
 
 function FindingsNav({
@@ -131,6 +130,7 @@ function FindingsNav({
   tone: Tone;
 }) {
   const active = tone === "risk" ? "border-risk bg-risk-soft" : "border-closer bg-closer-soft";
+  const badge = tone === "risk" ? "bg-risk-soft text-risk" : "bg-closer-soft text-closer";
   const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     // On phones the list scrolls sideways: keep the chosen finding in view.
@@ -138,37 +138,50 @@ function FindingsNav({
     el?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [selected.id]);
   return (
-    <nav aria-label="Findings" className="min-w-0">
-      <h2 className="font-sans text-sm font-semibold uppercase tracking-wide text-muted">
-        {findings.length} finding{findings.length === 1 ? "" : "s"}
+    <nav aria-label="Findings" className="min-w-0 flex-[1_1_256px] lg:max-w-[256px]">
+      <h2 className="font-sans text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
+        {findings.length} thing{findings.length === 1 ? "" : "s"} to check
       </h2>
       {/* A swipeable row on phones, a list beside the page on wide screens. */}
-      <ul ref={listRef} className="-mx-4 mt-2 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
-        {findings.map((f) => {
+      <ul
+        ref={listRef}
+        className="-mx-4 mt-3 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+      >
+        {findings.map((f, i) => {
           const current = f.id === selected.id;
           return (
-            <li key={f.id} className="w-60 shrink-0 snap-start lg:w-auto">
+            <li key={f.id} className="w-64 shrink-0 snap-start lg:w-auto">
               <button
                 type="button"
                 onClick={() => onSelect(f)}
                 aria-current={current ? "true" : undefined}
-                className={`flex h-full w-full flex-col items-start rounded-lg border px-3 py-2.5 text-left transition-colors duration-150 ${
+                className={`flex h-full w-full items-start gap-3 rounded-[14px] border p-3.5 text-left transition-colors duration-150 ${
                   current ? active : "border-line bg-surface hover:border-accent"
                 }`}
               >
-                <span className="text-xs text-muted">
-                  Check {f.check.number} · {checkWording(f.check).title}
+                <span
+                  aria-hidden="true"
+                  className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-lg text-sm font-semibold ${
+                    current ? "bg-surface text-ink" : badge
+                  }`}
+                >
+                  {i + 1}
                 </span>
-                <span className="mt-0.5 font-medium text-ink">{f.title}</span>
-                <span className="mt-0.5 truncate text-xs text-muted max-w-full">
-                  {fileLabel(f.file)}
-                  {f.evidence.page ? `, page ${f.evidence.page}` : ""}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold leading-snug text-ink">{f.title}</span>
+                  <span className={`truncate text-[13px] ${current ? (tone === "risk" ? "text-risk" : "text-closer") : "text-muted"}`}>
+                    {where(f)}
+                  </span>
+                  <span className="sr-only">, check {f.check.number}: {checkWording(f.check).title}</span>
                 </span>
               </button>
             </li>
           );
         })}
       </ul>
+      <p className="mt-3 hidden text-[13px] leading-normal text-muted lg:block">
+        Tap a finding to see exactly where it is on the documents.
+      </p>
     </nav>
   );
 }
@@ -187,12 +200,13 @@ function FindingDetail({
   const e = finding.evidence;
   const info = describe(e);
   const signals = supportingSignals(report, finding);
-  const toneText = tone === "risk" ? "text-risk" : "text-closer";
   const page = e.page ?? 1;
   const size = finding.file?.pages?.find((p) => p.page === page) ?? null;
   const headingId = useId();
   const signalsId = useId();
   const reduce = usePrefersReducedMotion();
+  const c = info.comparison;
+  const highlightable = Boolean(e.page && e.bboxes.length > 0 && size && finding.file);
 
   return (
     <motion.article
@@ -201,58 +215,25 @@ function FindingDetail({
       transition={{ duration: 0.2 }}
       aria-labelledby={headingId}
       data-section="finding"
+      className="space-y-5"
     >
-      <p className="text-sm text-muted">
-        Check {finding.check.number}: {checkWording(finding.check).title}
-      </p>
-      <h1
-        id={headingId}
-        ref={headingRef}
-        tabIndex={-1}
-        className="mt-1 text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl"
-      >
-        {info.title}
-      </h1>
-      <p className="mt-1 text-muted">
-        {fileLabel(finding.file)}
-        {e.page ? `, page ${e.page}` : ""}
-      </p>
+      <div className="space-y-1.5">
+        <h1
+          id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-[26px] font-semibold leading-tight text-ink sm:text-[30px]"
+        >
+          {info.title}
+        </h1>
+        <p className="text-base text-muted">
+          {fileLabel(finding.file)}
+          {e.page ? ` · page ${e.page}` : ""}
+          <span className="sr-only">. Check {finding.check.number}: {checkWording(finding.check).title}</span>
+        </p>
+      </div>
 
-      {info.comparison ? (
-        <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Figure label={info.comparison.expectedLabel} value={info.comparison.expected} />
-          <Figure label={info.comparison.shownLabel} value={info.comparison.shown} strong />
-          {info.comparison.difference ? (
-            <Figure label="Difference" value={info.comparison.difference} className={toneText} />
-          ) : null}
-        </dl>
-      ) : null}
-
-      {info.facts.length > 0 ? (
-        <dl className="mt-4 divide-y divide-line rounded-xl border border-line bg-surface text-sm">
-          {info.facts.map((f) => (
-            <div key={f.label} className="flex justify-between gap-4 px-4 py-2.5">
-              <dt className="text-muted">{f.label}</dt>
-              <dd className="text-right font-medium text-ink tabular-nums">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-
-      {signals.length > 0 ? (
-        <section className="mt-4 rounded-xl border border-line bg-surface p-4" aria-labelledby={signalsId}>
-          <h2 id={signalsId} className="font-sans font-semibold text-ink">
-            Supporting signals
-          </h2>
-          <ul className="mt-2 space-y-3 text-sm">
-            {signals.map((s, i) => (
-              <Signal key={i} evidence={s} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {e.page && e.bboxes.length > 0 && size && finding.file ? (
+      {highlightable && finding.file && size && e.page ? (
         <PageWithHighlight
           reportId={report.id}
           fileKey={finding.file.key}
@@ -263,10 +244,60 @@ function FindingDetail({
           primary={e.primary ?? 0}
           approximate={e.approximate}
           tone={tone}
+          part="close-up"
+        />
+      ) : null}
+
+      {c ? (
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Figure label={c.expectedLabel} value={c.expected} note={c.expectedNote} />
+          <Figure label={c.shownLabel} value={c.shown} note={c.shownNote} />
+          {c.difference ? (
+            <Figure label={c.differenceLabel ?? "Difference"} value={c.difference} note={c.differenceNote} tone={tone} />
+          ) : null}
+        </dl>
+      ) : null}
+
+      {info.facts.length > 0 ? (
+        <dl className="overflow-hidden rounded-2xl border border-line bg-surface text-sm">
+          {info.facts.map((f) => (
+            <div key={f.label} className="flex justify-between gap-4 border-b border-line-soft px-4 py-2.5 last:border-b-0">
+              <dt className="text-muted">{f.label}</dt>
+              <dd className="text-right font-medium tabular-nums text-ink">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      {signals.length > 0 ? (
+        <section className="rounded-2xl border border-line bg-surface p-5" aria-labelledby={signalsId}>
+          <h2 id={signalsId} className="font-sans text-[15px] font-semibold text-ink">
+            Other signals on this {e.page ? "page" : "document"}
+          </h2>
+          <ul className="mt-2.5 space-y-2.5 text-[15px]">
+            {signals.map((s, i) => (
+              <Signal key={i} evidence={s} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {highlightable && finding.file && size && e.page ? (
+        <PageWithHighlight
+          reportId={report.id}
+          fileKey={finding.file.key}
+          page={e.page}
+          width={size.width}
+          height={size.height}
+          boxes={e.bboxes}
+          primary={e.primary ?? 0}
+          approximate={e.approximate}
+          tone={tone}
+          part="page"
         />
       ) : (
-        <div className="mt-6">
-          <p className="rounded-xl border border-line bg-surface p-4 text-ink">
+        <div className="space-y-4">
+          <p className="rounded-2xl border border-line bg-surface p-4 text-ink">
             {e.kind === "modified_after_period"
               ? "This finding is about the file's hidden details (when it was created and changed, and by which program), not a line on the page. Here is the first page for reference."
               : "This finding isn't tied to one line, so there's nothing to highlight. Here is the page for reference."}
@@ -282,6 +313,7 @@ function FindingDetail({
               primary={0}
               approximate={false}
               tone={tone}
+              part="page"
             />
           ) : null}
         </div>
@@ -290,11 +322,13 @@ function FindingDetail({
   );
 }
 
-function Figure({ label, value, strong, className = "" }: { label: string; value: string; strong?: boolean; className?: string }) {
+function Figure({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: Tone }) {
+  const coloured = tone === "risk" ? "bg-risk-soft text-risk" : tone === "closer" ? "bg-closer-soft text-closer" : "";
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className={`mt-0.5 text-xl tabular-nums ${strong ? "font-semibold text-ink" : "text-ink"} ${className}`}>{value}</dd>
+    <div className={`rounded-2xl p-4 ${tone ? coloured : "border border-line bg-surface text-muted"}`}>
+      <dt className="text-[13px]">{label}</dt>
+      <dd className="mt-0.5 text-[22px] font-semibold tabular-nums text-ink">{value}</dd>
+      {note ? <dd className="mt-0.5 text-[13px]">{note}</dd> : null}
     </div>
   );
 }
@@ -302,11 +336,11 @@ function Figure({ label, value, strong, className = "" }: { label: string; value
 function Signal({ evidence }: { evidence: Evidence }) {
   const info = describe(evidence);
   return (
-    <li className="flex gap-2">
-      <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted" />
+    <li className="flex gap-2 text-muted">
+      <span aria-hidden="true">•</span>
       <div>
-        <p className="font-medium text-ink">{info.title}</p>
-        <p className="text-muted">{info.facts.map((f) => `${f.label}: ${f.value}`).join(" · ")}</p>
+        <p className="text-ink">{info.title}</p>
+        <p className="text-sm">{info.facts.map((f) => `${f.label}: ${f.value}`).join(" · ")}</p>
       </div>
     </li>
   );
@@ -332,6 +366,38 @@ function toPercent(b: BBox, width: number, height: number) {
   };
 }
 
+/**
+ * The close-up window: the full text width, and exactly three whole rows (the line before, the
+ * flagged line, the line after), so no row is cut in half.
+ *
+ * The row height is the distance from the line before to the flagged line, when the finding has a
+ * box for the line before (balance findings do). Otherwise it is the flagged box's own height. The
+ * flagged row is centred on its box, and the window is that row plus one row above and below. Near
+ * the top or bottom of the page the window slides to stay on the page, keeping its height.
+ */
+export function closeUpWindow(boxes: BBox[], primary: number, width: number, height: number) {
+  const key = boxes[primary];
+  const lineH = key.bottom - key.top;
+  const before = boxes
+    .filter((b, i) => i !== primary && b.bottom <= key.top + lineH / 2)
+    .sort((a, b) => b.top - a.top)[0];
+  const pitch = before && key.top - before.top > 0 ? key.top - before.top : lineH;
+  const rowTop = (key.top + key.bottom) / 2 - pitch / 2;
+  const h = Math.min(height, pitch * 3);
+  const top = Math.min(Math.max(0, rowTop - pitch), height - h);
+  const xs = boxes.flatMap((b) => [b.x0, b.x1]);
+  const left = Math.max(0, Math.min(...xs) - width * 0.03);
+  const right = Math.min(width, Math.max(...xs) + width * 0.03);
+  return { left, top, w: right - left, h };
+}
+
+const cardClass =
+  "rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(27,42,65,0.04),0_18px_40px_rgba(27,42,65,0.07)] sm:p-5";
+
+/**
+ * One part of the evidence: the close-up of the flagged line (shown first, like the highlighted
+ * row on the approved screen) or the whole page with the highlight on it (shown last).
+ */
 function PageWithHighlight({
   reportId,
   fileKey,
@@ -342,6 +408,7 @@ function PageWithHighlight({
   primary,
   approximate,
   tone,
+  part,
 }: {
   reportId: string;
   fileKey: string;
@@ -352,23 +419,13 @@ function PageWithHighlight({
   primary: number;
   approximate: boolean;
   tone: Tone;
+  part: "close-up" | "page";
 }) {
   const src = `/api/checks/${reportId}/pages/${fileKey}/${page}`;
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const key = boxes[primary];
 
-  // Close-up window around the flagged line: the full text width, a few lines above and below.
-  const crop = key
-    ? (() => {
-        const xs = boxes.flatMap((b) => [b.x0, b.x1]);
-        const left = Math.max(0, Math.min(...xs) - width * 0.03);
-        const right = Math.min(width, Math.max(...xs) + width * 0.03);
-        const lineH = Math.max(8, key.bottom - key.top);
-        const top = Math.max(0, Math.min(...boxes.map((b) => b.top)) - lineH * 2.5);
-        const bottom = Math.min(height, Math.max(...boxes.map((b) => b.bottom)) + lineH * 2.5);
-        return { left, top, w: right - left, h: bottom - top };
-      })()
-    : null;
+  const crop = key ? closeUpWindow(boxes, primary, width, height) : null;
 
   const overlays = (scaleTo: { left: number; top: number; w: number; h: number }) =>
     boxes.map((b, i) => {
@@ -384,64 +441,70 @@ function PageWithHighlight({
       );
     });
 
-  return (
-    <div className="mt-6 space-y-4">
-      {crop && status !== "error" ? (
+  if (part === "close-up") {
+    if (!crop || status === "error") return null;
+    return (
+      <div className={cardClass}>
         <CloseUp
           src={src}
           pageWidth={width}
           crop={crop}
           focusRight={key ? key.x1 : crop.left + crop.w}
           ready={status === "ready"}
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("error")}
         >
           {status === "ready" ? overlays(crop) : null}
         </CloseUp>
-      ) : null}
+      </div>
+    );
+  }
 
-      <figure>
-        <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-          <span className="font-medium text-ink">Page {page}</span>
-          {key ? (
-            <span className="text-muted">
-              {approximate
-                ? "Highlighted area is our best estimate from a photo or scan."
-                : boxes.length > 1
-                  ? "The solid box is the line in question. The dashed box is the line before it."
-                  : "The highlighted line is the one in question."}
-            </span>
-          ) : null}
-        </figcaption>
-        <div
-          className="relative w-full overflow-hidden rounded-lg border border-line bg-surface shadow-sm"
-          style={{ aspectRatio: `${width} / ${height}` }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={src}
-            alt={`Page ${page} of the document${key ? ", with the flagged line highlighted" : ""}`}
-            onLoad={() => setStatus("ready")}
-            onError={() => setStatus("error")}
-            className="absolute inset-0 h-full w-full select-none"
-          />
-          {status === "loading" ? (
-            <div className="absolute inset-0 flex items-center justify-center text-muted">
-              <Spinner className="h-6 w-6" />
-            </div>
-          ) : null}
-          {status === "error" ? (
-            <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-ink">
-              We couldn&apos;t load this page image. It may have been deleted with the report.
-            </div>
-          ) : null}
-          {status === "ready" ? overlays({ left: 0, top: 0, w: width, h: height }) : null}
-        </div>
-      </figure>
-    </div>
+  return (
+    <figure className={cardClass}>
+      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="font-semibold text-ink">Page {page}</span>
+        {key ? (
+          <span className="text-muted">
+            {approximate
+              ? "Highlighted area is our best estimate from a photo or scan."
+              : boxes.length > 1
+                ? "The solid box is the line in question. The dashed box is the line before it."
+                : "The highlighted line is the one in question."}
+          </span>
+        ) : null}
+      </figcaption>
+      <div
+        className="relative w-full overflow-hidden rounded-lg border border-line-soft bg-surface"
+        style={{ aspectRatio: `${width} / ${height}` }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={`Page ${page} of the document${key ? ", with the flagged line highlighted" : ""}`}
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("error")}
+          className="absolute inset-0 h-full w-full select-none"
+        />
+        {status === "loading" ? (
+          <div className="absolute inset-0 flex items-center justify-center text-muted">
+            <Spinner className="h-6 w-6" />
+          </div>
+        ) : null}
+        {status === "error" ? (
+          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-ink">
+            We couldn&apos;t load this page image. It may have been deleted with the report.
+          </div>
+        ) : null}
+        {status === "ready" ? overlays({ left: 0, top: 0, w: width, h: height }) : null}
+      </div>
+    </figure>
   );
 }
 
-// Close-up text is drawn at about 1.5 CSS pixels per PDF point (8.5pt type becomes ~13px), the
-// size of normal reading text. On narrow screens the strip scrolls sideways.
+// Below 1024px, close-up text is drawn at about 1.5 CSS pixels per PDF point (8.5pt type becomes
+// ~13px), the size of normal reading text, and the strip scrolls sideways inside its card when
+// that's wider. From 1024px up it is scaled to fit the card, so it never scrolls.
 const CLOSE_UP_SCALE = 1.5;
 
 function CloseUp({
@@ -450,6 +513,8 @@ function CloseUp({
   crop,
   focusRight,
   ready,
+  onLoad,
+  onError,
   children,
 }: {
   src: string;
@@ -457,6 +522,8 @@ function CloseUp({
   crop: { left: number; top: number; w: number; h: number };
   focusRight: number;
   ready: boolean;
+  onLoad: () => void;
+  onError: () => void;
   children: React.ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -476,26 +543,35 @@ function CloseUp({
 
   return (
     <figure>
-      <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="font-medium text-ink">Close-up</span>
+      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+        <span className="font-semibold text-ink">The line in question</span>
         {scrollable ? <span className="text-muted">Swipe or scroll sideways to see the whole line.</span> : null}
       </figcaption>
       <div
         ref={scroller}
-        className="overflow-x-auto rounded-lg border border-line bg-surface"
+        className="overflow-x-auto rounded-lg border border-line-soft bg-surface"
         tabIndex={scrollable ? 0 : -1}
         role={scrollable ? "region" : undefined}
         aria-label={scrollable ? "Close-up of the flagged line, scrollable" : undefined}
       >
         <div
-          className="relative overflow-hidden"
-          style={{ width: `max(100%, ${Math.round(crop.w * CLOSE_UP_SCALE)}px)`, aspectRatio: `${crop.w} / ${crop.h}` }}
+          // Wide screens (lg, 1024px and up): always the card's width, never a sideways scroll.
+          // Narrower: at least reading size, scrolling inside this card if that's wider.
+          className="relative w-[max(100%,var(--close-up-w))] overflow-hidden lg:w-full"
+          style={
+            {
+              "--close-up-w": `${Math.round(crop.w * CLOSE_UP_SCALE)}px`,
+              aspectRatio: `${crop.w} / ${crop.h}`,
+            } as React.CSSProperties
+          }
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={src}
             alt=""
             aria-hidden="true"
+            onLoad={onLoad}
+            onError={onError}
             className="absolute max-w-none select-none"
             style={{
               width: `${(pageWidth / crop.w) * 100}%`,

@@ -28,7 +28,7 @@ export const SAMPLES: Sample[] = [
   {
     id: "genuine",
     title: "A genuine applicant",
-    summary: "Jordan Hayes, paid monthly by Brightwater Logistics. Three months of statements and two payslips that all agree.",
+    summary: "Three months of statements and two payslips that all agree.",
     outcome: { label: "Looks good", tone: "good" },
     rent: 1100,
     docs: DOCS,
@@ -36,7 +36,7 @@ export const SAMPLES: Sample[] = [
   {
     id: "edited_balance",
     title: "An edited bank statement",
-    summary: "The same applicant, but one balance on the October statement has been changed by £900.",
+    summary: "One balance on the October statement has been changed by £900.",
     outcome: { label: "Needs a closer look", tone: "closer" },
     rent: 1100,
     docs: DOCS,
@@ -44,7 +44,7 @@ export const SAMPLES: Sample[] = [
   {
     id: "multiple_problems",
     title: "Several problems at once",
-    summary: "An edited statement, and payslips showing far too little tax and National Insurance.",
+    summary: "An edited balance and payslips whose tax doesn't add up.",
     outcome: { label: "High risk", tone: "risk" },
     rent: 1100,
     docs: DOCS,
