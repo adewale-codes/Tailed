@@ -23,7 +23,7 @@ test.describe("upload screen and live checks", () => {
     page.on("request", (r) => {
       if (r.method() === "POST" && r.url().includes("/api/")) posts.push(r.url());
     });
-    await page.goto("/");
+    await page.goto("/check");
     const submit = page.locator('button[type="submit"]');
 
     await expect(submit).toBeDisabled();
@@ -34,8 +34,8 @@ test.describe("upload screen and live checks", () => {
 
     await page.locator('input[type="file"]').setInputFiles(genuine);
     await expect(page.locator("[data-remove-file]")).toHaveCount(5);
-    await expect(submit).toHaveText("Enter the monthly rent");
-    await visible(page, page.getByLabel("Monthly rent")).fill("1,100");
+    await expect(submit).toHaveText("Enter the monthly payment");
+    await visible(page, page.getByLabel("Monthly payment they're applying for")).fill("1,100");
     await expect(submit).toHaveText("Tick the consent box to continue");
     await expect(submit).toBeDisabled();
     await submit.click({ force: true }).catch(() => {});
@@ -47,7 +47,7 @@ test.describe("upload screen and live checks", () => {
     await page.locator('input[type="file"]').setInputFiles(genuine);
     await expect(page.locator("[data-remove-file]")).toHaveCount(5);
 
-    await visible(page, page.getByLabel(/tenant has agreed/)).check();
+    await visible(page, page.getByLabel(/permission to check these documents/)).check();
     await expect(submit).toBeEnabled();
     await expect(submit).toHaveText("Check 5 documents");
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "no sideways scroll at 390px").toBeLessThanOrEqual(390);
@@ -76,12 +76,12 @@ test.describe("upload screen and live checks", () => {
     const page = await context.newPage();
     const events: MotionEvent[] = [];
 
-    await page.goto("/");
+    await page.goto("/check");
     await page.locator('input[type="file"]').setInputFiles(genuine);
     await page.locator("[data-remove-file]").first().click(); // the row's exit path
     await page.locator('input[type="file"]').setInputFiles(genuine);
-    await visible(page, page.getByLabel("Monthly rent")).fill("1100");
-    await visible(page, page.getByLabel(/tenant has agreed/)).check();
+    await visible(page, page.getByLabel("Monthly payment they're applying for")).fill("1100");
+    await visible(page, page.getByLabel(/permission to check these documents/)).check();
     events.push(...(await takeMotionEvents(page)));
 
     await page.locator('button[type="submit"]').click();
@@ -138,7 +138,7 @@ test.describe("upload screen and live checks", () => {
     await fillUpload(page, genuine.slice(0, 1));
     await page.locator('button[type="submit"]').click();
     await expect(page.getByRole("heading", { name: "You've reached today's limit" })).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).pathname).toBe("/check");
 
     // Repeated server errors while polling.
     const unknownId = "A".repeat(43);
@@ -164,7 +164,7 @@ test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test("keyboard only: visible focus, file picker, remove, consent", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/check");
     const stops: { tag: string; label: string; outline: boolean }[] = [];
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Tab");
@@ -184,7 +184,7 @@ test.describe("desktop", () => {
     const missing = stops.filter((s) => s.tag !== "BODY" && !s.outline).map((s) => `${s.tag} "${s.label}"`);
     expect(missing, "tab stops without a visible focus outline").toEqual([]);
 
-    await page.getByLabel("Monthly rent").focus();
+    await page.getByLabel("Monthly payment they're applying for").focus();
     await page.keyboard.type("950");
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: /browse your files/ }).focus();
@@ -197,9 +197,9 @@ test.describe("desktop", () => {
     await expect(page.locator("[data-remove-file]")).toHaveCount(1);
     await expect(page.locator(":focus")).toHaveAttribute("aria-label", /^Remove /);
 
-    await page.getByLabel(/tenant has agreed/).focus();
+    await page.getByLabel(/permission to check these documents/).focus();
     await page.keyboard.press("Space");
-    await expect(page.getByLabel(/tenant has agreed/)).toBeChecked();
+    await expect(page.getByLabel(/permission to check these documents/)).toBeChecked();
   });
 
   test("with motion allowed, the scanning line runs and stops when done", async ({ browser }) => {

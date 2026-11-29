@@ -22,6 +22,37 @@
   }
 }
 
+/* Landing page: the hero rises in, the example report floats and its findings appear one by one.
+   Only for people who haven't asked for reduced motion; everyone else sees it all, still. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-rise {
+    animation: landing-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .landing-float {
+    animation: landing-float 6s ease-in-out infinite;
+  }
+  .landing-chip {
+    animation: landing-chip 0.5s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
+  }
+}
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes landing-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes landing-chip {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.95);
+  }
+}
+
 /* Users who ask for reduced motion get none: no CSS animations or transitions either. */
 @media (prefers-reduced-motion: reduce) {
   *,

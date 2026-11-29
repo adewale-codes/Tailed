@@ -5,7 +5,7 @@ import { type MotionEvent, fixtureFiles, motionRecorder, resetLimits, takeMotion
 
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const SAMPLES = [
-  { id: "genuine", title: "A genuine tenant", verdict: "Looks good", flags: 0 },
+  { id: "genuine", title: "A genuine applicant", verdict: "Looks good", flags: 0 },
   { id: "edited_balance", title: "An edited bank statement", verdict: "Needs a closer look", flags: 1 },
   { id: "multiple_problems", title: "Several problems at once", verdict: "High risk", flags: 2 },
 ] as const;
@@ -18,7 +18,7 @@ function runButton(page: Page, title: string) {
 
 /** One tap on the sample, then the normal live checks screen until the report link appears. */
 async function runSample(page: Page, title: string): Promise<void> {
-  await page.goto("/");
+  await page.goto("/check");
   await runButton(page, title).click();
   await page.waitForURL(/\/check\/[A-Za-z0-9_-]{43}$/);
   await page.getByRole("link", { name: "View report" }).waitFor({ timeout: 90_000 });
@@ -28,7 +28,7 @@ test.describe("samples on a phone", () => {
   test.use(phone);
 
   test("three samples, each listing its documents, and every document opens as a PDF", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/check");
     await expect(page.getByRole("heading", { name: "No documents to hand? Try a sample" })).toBeVisible();
     const section = page.locator("[data-section=samples]");
     await expect(section).toContainText("fictional");
@@ -61,8 +61,8 @@ test.describe("samples on a phone", () => {
     const page = await context.newPage();
     const events: MotionEvent[] = [];
 
-    await page.goto("/");
-    await runButton(page, "A genuine tenant").focus();
+    await page.goto("/check");
+    await runButton(page, "A genuine applicant").focus();
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/check\//);
     await page.getByRole("link", { name: "View report" }).waitFor({ timeout: 90_000 });
@@ -124,10 +124,10 @@ test.describe("samples on a desktop", () => {
     ]);
 
     // The real form now shows the daily limit, and points to the samples...
-    await page.goto("/");
+    await page.goto("/check");
     await page.locator('input[type="file"]').setInputFiles([payslip]);
-    await page.getByLabel("Monthly rent").fill("1100");
-    await page.getByLabel(/tenant has agreed/).check();
+    await page.getByLabel("Monthly payment they're applying for").fill("1100");
+    await page.getByLabel(/permission to check these documents/).check();
     await page.locator('button[type="submit"]').click();
     await expect(page.getByRole("heading", { name: "You've reached today's limit" })).toBeVisible();
     await expect(page.getByText("You can still try the samples below")).toBeVisible();

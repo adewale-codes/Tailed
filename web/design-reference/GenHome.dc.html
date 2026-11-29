@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tallied · Verify bank statements and payslips in minutes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF7F2}
+a{color:#0F6E6E}a:hover{color:#0B5454}
+.rise{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.float{animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.chip{opacity:0;animation:chip .5s cubic-bezier(.2,.8,.2,1.2) forwards}
+@keyframes chip{from{opacity:0;transform:translateX(12px) scale(.95)}to{opacity:1;transform:none}}
+.btn{transition:transform .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,110,110,.25)}
+.card{transition:border-color .15s ease,transform .15s ease}
+.card:hover{border-color:#9CC9C3;transform:translateY(-2px)}
+@media (prefers-reduced-motion: reduce){.rise,.float{animation:none}.chip{animation:none;opacity:1}.btn,.card{transition:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #FAF7F2; color: #1B2A41; font-family: Inter, system-ui, sans-serif">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 32px; border-bottom: 1px solid #E7E1D6">
+<a href="GenHome.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1B2A41">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="8" fill="#0F6E6E"></rect><path d="M8 9.5h12M8 14h7M8 18.5h4" stroke="#FAF7F2" stroke-width="2" stroke-linecap="round"></path><path d="M15.5 18.5l2.2 2.2 4.3-4.7" stroke="#FAF7F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 22px; font-weight: 600">Tallied</span>
+</a>
+<nav aria-label="Main" style="display: flex; gap: 28px; flex-wrap: wrap; font-size: 15px">
+<a href="#detects" style="color: #5B6472; text-decoration: none">What it catches</a>
+<a href="#how" style="color: #5B6472; text-decoration: none">How it works</a>
+<a href="#usecases" style="color: #5B6472; text-decoration: none">Use cases</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-size: 13px; padding: 8px 14px; border-radius: 999px; background: #E3F0EE; color: #0B5454; font-weight: 600">Free beta</span>
+<a href="GenUpload.dc.html" class="btn" style="display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 12px; background: #0F6E6E; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">Check documents</a>
+</div>
+</header>
+
+<main>
+<section aria-label="Introduction" style="max-width: 1160px; margin: 0 auto; padding: 72px 32px 64px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div class="rise" style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<span style="align-self: flex-start; font-size: 13px; padding: 6px 12px; border-radius: 999px; background: #E3F0EE; color: #0B5454; font-weight: 600">Financial document verification</span>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 58px; line-height: 1.05; letter-spacing: -0.015em">Verify bank statements and payslips in minutes.</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #33465F; max-width: 580px">Get the document part of KYC done in minutes, not days. Tallied spots edited and AI-generated documents by checking whether everything actually adds up, and shows you the evidence.</p>
+<div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center">
+<a href="GenUpload.dc.html" class="btn" style="display: inline-flex; align-items: center; height: 54px; padding: 0 28px; border-radius: 14px; background: #0F6E6E; color: #FFFFFF; font-size: 17px; font-weight: 600; text-decoration: none">Check documents free</a>
+<a href="GenUpload.dc.html#samples" style="font-size: 16px; font-weight: 600">Try a sample, no upload needed</a>
+</div>
+<span style="font-size: 14px; color: #5B6472">No account · Documents deleted after checking · Results in about 2 minutes</span>
+</div>
+
+<div aria-hidden="true" style="flex: 1 1 380px; min-width: 0; padding: 24px 0">
+<div class="float" style="background: #FFFFFF; border: 1px solid #E7E1D6; border-radius: 24px; padding: 24px; box-shadow: 0 30px 60px rgba(27,42,65,.10); display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; color: #5B6472">Verification report</span><span style="font-size: 13px; color: #5B6472">7 checks · 1m 48s</span></div>
+<div style="padding: 18px; border-radius: 16px; background: #F7E3DE; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #9E3424; font-weight: 600">Verdict</span>
+<span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; font-weight: 600">High risk</span>
+</div>
+<sc-for list="{{heroFlags}}" as="f" hint-placeholder-count="4">
+<div class="chip" style="animation-delay: {{f.delay}}; display: flex; gap: 10px; align-items: center; padding: 11px 14px; border-radius: 12px; border: 1px solid #EDE7DC; font-size: 14px">
+<span style="width: 22px; height: 22px; border-radius: 999px; background: {{f.bg}}; color: {{f.tone}}; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{f.mark}}</span>{{f.text}}</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="detects" aria-label="What Tallied catches" style="max-width: 1160px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 680px">
+<h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1.12">Catch what a quick read misses</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #5B6472">A document made from scratch can look perfectly clean. So Tallied doesn't only ask "was this edited?". It checks whether the whole story holds together.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<sc-for list="{{detects}}" as="d" hint-placeholder-count="6">
+<div style="background: #FFFFFF; border: 1px solid #E7E1D6; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 17px; font-weight: 600">{{d.title}}</span>
+<span style="font-size: 15px; line-height: 1.5; color: #5B6472">{{d.body}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section id="how" aria-label="How it works" style="background: #1B2A41; color: #FAF7F2">
+<div style="max-width: 1160px; margin: 0 auto; padding: 64px 32px; display: flex; flex-direction: column; gap: 32px">
+<h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; font-weight: 600">How it works</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="width: 40px; height: 40px; border-radius: 12px; background: #0F6E6E; color: #FFFFFF; font-weight: 600; display: flex; align-items: center; justify-content: center">{{s.n}}</span>
+<span style="font-size: 19px; font-weight: 600">{{s.title}}</span>
+<span style="font-size: 15px; line-height: 1.55; color: #C9D1DC">{{s.body}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="usecases" aria-label="Use cases" style="max-width: 1160px; margin: 0 auto; padding: 72px 32px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 680px">
+<h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1.12">Wherever someone's income has to be real</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: #5B6472">The same checks work across industries. Here's where teams use them.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px">
+<sc-for list="{{usecases}}" as="u" hint-placeholder-count="8">
+<div class="card" style="background: #FFFFFF; border: 1px solid #E7E1D6; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<span style="width: 36px; height: 36px; border-radius: 10px; background: #E3F0EE; color: #0B5454; font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">{{u.initial}}</span>
+<span style="font-size: 17px; font-weight: 600">{{u.title}}</span>
+<span style="font-size: 14px; line-height: 1.5; color: #5B6472">{{u.body}}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 15px; color: #5B6472">Using it for something else? We'd love to hear about it. There's a question for that on every report.</p>
+</section>
+
+<section aria-label="Privacy" style="background: #E3F0EE">
+<div style="max-width: 1160px; margin: 0 auto; padding: 56px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 18px; font-weight: 600">Deleted after checking</span><span style="font-size: 15px; line-height: 1.55">Documents are never stored. Reports expire after 24 hours.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 18px; font-weight: 600">Evidence, not guesses</span><span style="font-size: 15px; line-height: 1.55">Every finding links to the exact line on the document, with the maths shown.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 18px; font-weight: 600">You make the decision</span><span style="font-size: 15px; line-height: 1.55">Tallied shows what's worth checking. It never accepts or rejects anyone.</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 18px; font-weight: 600">Hosted in the EU</span><span style="font-size: 15px; line-height: 1.55">No account needed, and nothing shared with anyone else.</span></div>
+</div>
+</section>
+
+<section aria-label="Get started" style="max-width: 1160px; margin: 0 auto; padding: 80px 32px; display: flex; flex-direction: column; gap: 20px; align-items: center; text-align: center">
+<h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; font-weight: 600">See it work in two minutes</h2>
+<p style="margin: 0; font-size: 17px; color: #5B6472; max-width: 520px">Run a free check on real documents, or try one of three made-up applicants first.</p>
+<div style="display: flex; gap: 14px; flex-wrap: wrap; justify-content: center">
+<a href="GenUpload.dc.html" class="btn" style="display: inline-flex; align-items: center; height: 54px; padding: 0 28px; border-radius: 14px; background: #0F6E6E; color: #FFFFFF; font-size: 17px; font-weight: 600; text-decoration: none">Check documents free</a>
+<a href="GenUpload.dc.html#samples" style="display: inline-flex; align-items: center; height: 54px; padding: 0 24px; border-radius: 14px; border: 1px solid #1B2A41; color: #1B2A41; font-size: 17px; font-weight: 600; text-decoration: none">Try a sample</a>
+</div>
+</section>
+</main>
+
+<footer style="border-top: 1px solid #E7E1D6; padding: 28px 32px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: #5B6472">
+<span>© 2026 Tallied · Free beta</span>
+<span>Tallied highlights what to check. It never makes the decision for you.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var a = { mark: '!', bg: '#FBEFD9', tone: '#8A5207' };
+    var g = { mark: '✓', bg: '#E6F1EA', tone: '#2F6B45' };
+    return {
+      heroFlags: [
+        Object.assign({ text: 'Balance jumps £900 with no transaction', delay: '.5s' }, a),
+        Object.assign({ text: 'Payslip tax doesn’t fit the salary', delay: '.8s' }, a),
+        Object.assign({ text: 'Employer registered 5 weeks ago', delay: '1.1s' }, a),
+        Object.assign({ text: 'Same name on every document', delay: '1.4s' }, g)
+      ],
+      detects: [
+        { title: 'Edited numbers', body: 'Every running balance is recalculated. One changed figure throws off every line after it.' },
+        { title: 'AI-generated documents', body: 'A statement made from scratch can look clean. We check that its story holds together across every document.' },
+        { title: 'Income that doesn’t match', body: 'The salary arriving in the account should match the take-home pay on the payslip.' },
+        { title: 'Unrealistic payslips', body: 'Tax and National Insurance are recalculated from the stated salary.' },
+        { title: 'Made-up employers', body: 'Employers are checked against the public company register, including how new they are.' },
+        { title: 'Tampered files', body: 'Mismatched fonts on a line, and files changed after the date they cover.' }
+      ],
+      steps: [
+        { n: '1', title: 'Upload the documents', body: 'Bank statements and payslips, as PDFs or photos. No account needed.' },
+        { n: '2', title: 'Seven checks run', body: 'Balances, payslips, employers, names and files, checked against each other in about two minutes.' },
+        { n: '3', title: 'Get a clear verdict', body: 'Looks good, needs a closer look, or high risk, with every flag shown on the document.' }
+      ],
+      usecases: [
+        { initial: 'R', title: 'Tenants and landlords', body: 'Check a rental applicant’s income before you offer a tenancy.' },
+        { initial: 'L', title: 'Loans and credit', body: 'Confirm declared income before approving a personal loan.' },
+        { initial: 'M', title: 'Mortgage brokers', body: 'Make sure statements and payslips support the application.' },
+        { initial: 'C', title: 'Car and asset finance', body: 'Spot edited documents before a finance agreement is signed.' },
+        { initial: 'B', title: 'Buy now, pay later', body: 'Verify income for larger purchase limits in minutes.' },
+        { initial: 'F', title: 'Fintech onboarding', body: 'Add proof-of-income checks to customer onboarding.' },
+        { initial: 'E', title: 'Employers and HR', body: 'Check the payslips candidates provide for salary history.' },
+        { initial: 'A', title: 'Accountants and advisers', body: 'Sense-check client documents before you rely on them.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from datetime import date
 from decimal import Decimal
 from functools import cache
@@ -410,9 +411,9 @@ def _faithful_writer(payload: dict) -> str:
         quoted = " and ".join(f"{k.replace('_', ' ')} {v}" for k, v in nums)
         checks.append({"id": c["id"], "title": f"Friendly: {c['engine_title']}",
                        "explanation": f"In short: {quoted}." if quoted else "Nothing to worry about.",
-                       "next_steps": ["Ask the tenant about it."] if c["status"] == "flag" else []})
+                       "next_steps": ["Ask the applicant about it."] if c["status"] == "flag" else []})
     return json.dumps({"headline": "Here's what we found",
-                       "summary": f"Rent is {payload['affordability']['rent_pct_of_payslip_net']}% of pay.",
+                       "summary": f"It is {payload['affordability']['rent_pct_of_payslip_net']}% of pay.",
                        "next_steps": [], "checks": checks})
 
 
@@ -509,3 +510,40 @@ def test_edited_balance_highlights_the_edited_line() -> None:
     # The edited line is the one drawn in a different font: same page and same box.
     assert ev.page == font.page and ev.bboxes[ev.primary] == font.bboxes[0]
     assert str(ev.numbers["shown"]) == expected("edited_balance")["expected_flags"][0]["balance_shown"]
+
+
+# ---------------------------------------------------------------------------
+# Neutral wording: Tallied verifies documents for any decision, not only tenancies
+# ---------------------------------------------------------------------------
+
+TENANCY = re.compile(r"\b(tenants?|tenancy|landlords?|letting|rent|rental|referencing)\b", re.IGNORECASE)
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_engine_wording_never_assumes_a_tenancy(case: str) -> None:
+    worded = wording.engine_wording(run_checks(docs(case), RENT, REGISTRY))
+    texts = [worded.summary.title, worded.summary.explanation, *worded.summary.next_steps]
+    for c in worded.checks:
+        texts += [c.display.title, c.display.explanation, *c.display.next_steps]
+    assert not [t for t in texts if TENANCY.search(t)]
+
+
+def test_fixed_wording_and_messages_are_neutral() -> None:
+    from app.samples import SAMPLES
+    from app.services.errors import MESSAGES
+
+    texts = [message for _, message in MESSAGES.values()]
+    texts += [s.title for s in SAMPLES.values()]
+    for headline in wording.HEADLINES.values():
+        texts += [headline.title, headline.explanation, *headline.next_steps]
+    for steps in wording.NEXT_STEPS.values():
+        for lines in steps.values():
+            texts += lines
+    assert not [t for t in texts if TENANCY.search(t)]
+    assert SAMPLES["genuine"].title == "A genuine applicant"
+
+
+def test_ai_prompt_asks_for_neutral_wording() -> None:
+    prompt = wording.SYSTEM_PROMPT
+    assert "the applicant" in prompt and "the monthly payment" in prompt
+    assert "landlords and letting agents" not in prompt and "tenant-referencing" not in prompt

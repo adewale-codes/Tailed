@@ -8,8 +8,9 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const sourceSerif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Tallied",
-  description: "Check whether a tenant's bank statements and payslips add up.",
+  title: "Tallied | Verify bank statements and payslips",
+  description:
+    "Financial document verification: check whether bank statements and payslips add up, and spot edited or AI-generated documents.",
 };
 
 export const viewport: Viewport = { themeColor: "#FAF7F2" };
@@ -29,7 +30,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-serif text-2xl font-semibold tracking-tight text-ink">
               Tallied
             </Link>
-            <span className="text-sm text-muted">Free tenant document check</span>
+            <div className="flex items-center gap-3">
+              <span className="hidden rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-accent-hover sm:inline">
+                Free beta
+              </span>
+              <Link
+                href="/check"
+                className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 font-medium text-surface transition-colors duration-150 hover:bg-accent-hover"
+              >
+                Check documents
+              </Link>
+            </div>
           </div>
         </header>
         <MotionProvider>

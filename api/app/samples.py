@@ -31,7 +31,7 @@ class Sample:
     id: str
     title: str
     fixture: str  # folder in /fixtures the files come from
-    rent: Decimal  # the rent the sample is run with
+    rent: Decimal  # the monthly payment the sample is run with
     files: tuple[tuple[str, str], ...]  # (file name, SHA-256)
 
     def public(self) -> dict:
@@ -46,7 +46,7 @@ _STATEMENTS_AUG_SEP = (
     ("statement_2026-09.pdf", "59de274817b799483a488c502b268612f29be20cc23afd37f818f3e71729e43f"))
 
 SAMPLES: dict[str, Sample] = {s.id: s for s in [
-    Sample("genuine", "A genuine tenant", "genuine", Decimal("1100.00"), (
+    Sample("genuine", "A genuine applicant", "genuine", Decimal("1100.00"), (
         *_STATEMENTS_AUG_SEP,
         ("statement_2026-10.pdf", "628b376bde1f38a21f631a635969c597e1a241d0d83942b9a9aa7dbeeff0d1b3"),
         *_PAYSLIPS)),

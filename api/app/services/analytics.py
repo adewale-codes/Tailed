@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 
 from app.config import get_settings
-from app.db.models import Check, Event
+from app.db.models import Check, Event, Feedback
 from app.db.session import session_scope
 
 log = logging.getLogger(__name__)
@@ -88,3 +88,18 @@ def votes(days: int = 30, now: datetime | None = None, sample: bool = False) -> 
                                                      Event.sample.is_(sample))
             .group_by(Event.detail)).all())
     return {"up": rows.get("up", 0), "down": rows.get("down", 0)}
+
+
+def use_case_answers(days: int = 7, now: datetime | None = None) -> list[dict]:
+    """Answers to "What would you use Tallied for?" from the last `days` days, newest first.
+
+    Read from the feedback table, not events: events never hold free text. Each answer says
+    whether it came from a sample check. For the funnel script's terminal output only; never log
+    these answers."""
+    since = (now or datetime.now(UTC)) - timedelta(days=days)
+    with session_scope() as s:
+        rows = s.execute(
+            select(Feedback.created_at, Feedback.use_case, Feedback.sample)
+            .where(Feedback.use_case.is_not(None), Feedback.created_at >= since)
+            .order_by(Feedback.created_at.desc(), Feedback.id.desc())).all()
+    return [{"created_at": r.created_at, "use_case": r.use_case, "sample": r.sample} for r in rows]

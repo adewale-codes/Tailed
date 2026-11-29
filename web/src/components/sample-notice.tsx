@@ -9,7 +9,7 @@ export function SampleNotice({ sample }: { sample: SampleInfo }) {
     >
       <span className="inline-flex rounded-full bg-accent px-2.5 py-0.5 font-semibold text-surface">Sample</span>
       <span>
-        This report is from the &ldquo;{sample.title}&rdquo; sample. The documents are made up: the tenant, their employer
+        This report is from the &ldquo;{sample.title}&rdquo; sample. The documents are made up: the applicant, their employer
         and Northgate Bank are fictional.
       </span>
     </p>

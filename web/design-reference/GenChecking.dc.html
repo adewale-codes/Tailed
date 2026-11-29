@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tallied beta · Checking documents</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF7F2}
+a{color:#0F6E6E}a:hover{color:#0B5454}
+.scan{animation:scan 2.8s ease-in-out infinite alternate}
+@keyframes scan{from{top:64px}to{top:calc(100% - 40px)}}
+.pend{animation:out .3s ease forwards}
+@keyframes out{to{opacity:0;visibility:hidden}}
+.res{opacity:0;animation:pop .45s cubic-bezier(.2,.8,.2,1.2) forwards}
+@keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.fill{animation:fill 5.6s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes fill{from{width:4%}to{width:100%}}
+.late{opacity:0;animation:rise .5s ease 5.8s forwards}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.dot{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.flash{animation:flash 2.8s ease-in-out infinite}
+@keyframes flash{0%,100%{background:transparent}50%{background:#E3F0EE}}
+@media (prefers-reduced-motion: reduce){.scan,.dot,.flash{animation:none}.pend{animation:none;display:none}.res,.late{animation:none;opacity:1}.fill{animation:none;width:100%}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #FAF7F2; color: #1B2A41; font-family: Inter, system-ui, sans-serif">
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 32px; border-bottom: 1px solid #E7E1D6">
+<a href="GenUpload.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #1B2A41">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="8" fill="#0F6E6E"></rect><path d="M8 9.5h12M8 14h7M8 18.5h4" stroke="#FAF7F2" stroke-width="2" stroke-linecap="round"></path><path d="M15.5 18.5l2.2 2.2 4.3-4.7" stroke="#FAF7F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 22px; font-weight: 600">Tallied</span>
+</a>
+<span style="font-size: 13px; padding: 8px 14px; border-radius: 999px; background: #E3F0EE; color: #0B5454; font-weight: 600">Free beta</span>
+</header>
+
+<main style="max-width: 1120px; margin: 0 auto; padding: 48px 32px 72px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #0B5454; font-weight: 600"><span class="dot" style="width: 8px; height: 8px; border-radius: 999px; background: #0F6E6E"></span>Checking now</span>
+<h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; font-size: 40px; line-height: 1.15">Reading your documents</h1>
+<p style="margin: 0; font-size: 17px; color: #5B6472">Usually under two minutes. Keep this page open and your report will appear here.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+<section aria-label="Document being read" style="flex: 1 1 420px; min-width: 0; position: relative; background: #FFFFFF; border: 1px solid #E7E1D6; border-radius: 16px; padding: 28px; box-shadow: 0 1px 2px rgba(27,42,65,.04), 0 18px 40px rgba(27,42,65,.07); overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #EDE7DC">
+<span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 18px; font-weight: 600">Statement · October 2026</span>
+<span style="font-size: 13px; color: #5B6472">Page 3 of 4</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<div class="flash" style="animation-delay: {{r.delay}}; display: grid; grid-template-columns: 64px minmax(0, 1fr) 90px 90px; gap: 12px; padding: 11px 6px; border-bottom: 1px solid #F2EDE4; font-size: 14px; font-variant-numeric: tabular-nums">
+<span style="color: #5B6472">{{r.date}}</span>
+<span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.desc}}</span>
+<span style="text-align: right">{{r.amt}}</span>
+<span style="text-align: right; color: #5B6472">{{r.bal}}</span>
+</div>
+</sc-for>
+</div>
+<div class="scan" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 64px; height: 2px; background: #0F6E6E; box-shadow: 0 0 0 6px rgba(15,110,110,.10), 0 0 24px 8px rgba(15,110,110,.18)"></div>
+<div style="margin-top: 16px; display: flex; justify-content: space-between; font-size: 13px; color: #5B6472">
+<span>146 transactions read</span>
+<span>5 documents</span>
+</div>
+</section>
+
+<section aria-label="Checks" style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 14px; color: #5B6472"><span>Running checks</span><span>6 checks</span></div>
+<div style="height: 8px; border-radius: 999px; background: #EDE7DC; overflow: hidden">
+<div class="fill" style="height: 100%; width: 4%; border-radius: 999px; background: #0F6E6E"></div>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E7E1D6; border-radius: 16px; overflow: hidden">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid #F2EDE4">
+<div style="position: relative; width: 28px; height: 28px; flex-shrink: 0">
+<span class="pend" style="animation-delay: {{c.at}}; position: absolute; inset: 0; border-radius: 999px; border: 2px solid #E7E1D6; border-top-color: #0F6E6E"></span>
+<sc-if value="{{c.ok}}" hint-placeholder-val="{{true}}">
+<span class="res" style="animation-delay: {{c.at}}; position: absolute; inset: 0; border-radius: 999px; background: #E6F1EA; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 7.3l2.6 2.6L11 4" stroke="#2F6B45" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</span>
+</sc-if>
+<sc-if value="{{c.flag}}" hint-placeholder-val="{{false}}">
+<span class="res" style="animation-delay: {{c.at}}; position: absolute; inset: 0; border-radius: 999px; background: #FBEFD9; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 3.5v4.2" stroke="#8A5207" stroke-width="1.8" stroke-linecap="round"></path><circle cx="7" cy="10.4" r="1" fill="#8A5207"></circle></svg>
+</span>
+</sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; font-weight: 600">{{c.title}}</span>
+<span class="res" style="animation-delay: {{c.at}}; font-size: 14px; color: {{c.tone}}">{{c.result}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+
+<a href="GenReport.dc.html" class="late" style="display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 14px; background: #0F6E6E; color: #FFFFFF; font-size: 16px; font-weight: 600; text-decoration: none">View report
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var amber = '#8A5207', green = '#2F6B45';
+    return {
+      rows: [
+        { date: '08 Oct', desc: 'TFL Travel Charge', amt: '−6.80', bal: '1,204.37', delay: '0s' },
+        { date: '08 Oct', desc: 'Pret A Manger', amt: '−5.45', bal: '1,198.92', delay: '.25s' },
+        { date: '09 Oct', desc: 'EE Mobile', amt: '−38.00', bal: '1,160.92', delay: '.5s' },
+        { date: '10 Oct', desc: 'Card payment · Lidl', amt: '−41.17', bal: '1,119.75', delay: '.75s' },
+        { date: '10 Oct', desc: 'Northline Car Finance', amt: '−214.00', bal: '905.75', delay: '1s' },
+        { date: '11 Oct', desc: 'Netflix', amt: '−12.99', bal: '892.76', delay: '1.25s' },
+        { date: '11 Oct', desc: 'Transfer to savings', amt: '−480.26', bal: '412.50', delay: '1.5s' },
+        { date: '12 Oct', desc: 'Card payment · Tesco', amt: '−23.40', bal: '1,289.10', delay: '1.75s' },
+        { date: '13 Oct', desc: 'Gym membership', amt: '−34.00', bal: '1,255.10', delay: '2s' },
+        { date: '14 Oct', desc: 'Card payment · Boots', amt: '−9.60', bal: '1,245.50', delay: '2.25s' }
+      ],
+      checks: [
+        { title: 'Balances add up', result: '1 line doesn’t add up', ok: false, flag: true, tone: amber, at: '1.2s' },
+        { title: 'Statement and payslip agree', result: 'Salary amounts don’t match', ok: false, flag: true, tone: amber, at: '2s' },
+        { title: 'Payslip is realistic', result: 'Tax and NI look right', ok: true, flag: false, tone: green, at: '2.8s' },
+        { title: 'Employer is real', result: 'Company registered 5 weeks ago', ok: false, flag: true, tone: amber, at: '3.6s' },
+        { title: 'Looks like real life', result: 'Normal everyday spending', ok: true, flag: false, tone: green, at: '4.4s' },
+        { title: 'Names match', result: 'Same name on every document', ok: true, flag: false, tone: green, at: '5.2s' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

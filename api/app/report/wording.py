@@ -34,32 +34,34 @@ MAX_TOKENS = 16000
 
 NEXT_STEPS: dict[str, dict[str, list[str]]] = {
     "balances_add_up": {
-        "flag": ["Ask the tenant to download the statements again directly from their bank, or "
-                 "share them from their banking app.",
+        "flag": ["Ask the applicant to download the statements again directly from their bank, or "
+                 "share them through open banking.",
                  "Compare the highlighted lines with the original statements."],
     },
     "documents_agree": {
-        "flag": ["Ask the tenant to explain the difference between their payslips and what was "
+        "flag": ["Ask the applicant to explain the difference between their payslips and what was "
                  "paid into their account.",
-                 "Ask for an employer reference confirming their take-home pay."],
+                 "Ask the employer to confirm their take-home pay."],
     },
     "payslip_realistic": {
         "flag": ["Ask for a P60 or a letter from the employer confirming pay and deductions."],
     },
     "employer_real": {
         "flag": ["Ask for the employer's full registered name and company number.",
-                 "Ask for a reference sent from the employer's own email address."],
+                 "Contact the employer on details you find yourself, not ones from the payslip."],
         "not_checked": ["Look the employer up yourself on the Companies House website."],
     },
     "looks_like_real_life": {
-        "flag": ["Ask whether this is the tenant's main account, and for statements from it if not."],
+        "flag": ["Ask whether this is the applicant's main account, and for statements from it if "
+                 "not."],
     },
     "names_match": {
-        "flag": ["Ask the tenant to explain why the names differ, for example a recent name change."],
+        "flag": ["Ask the applicant to explain why the names differ, for example a recent name "
+                 "change."],
     },
     "file_signals": {
-        "flag": ["Ask the tenant to download the flagged document again directly from their bank or "
-                 "payroll portal, and send it to you without opening it in any other app."],
+        "flag": ["Ask the applicant to download the flagged document again directly from their bank "
+                 "or payroll portal, and send it to you without opening it in any other app."],
     },
 }
 
@@ -67,23 +69,24 @@ HEADLINES = {
     "looks_good": Wording(
         title="The documents look consistent",
         explanation="All the checks we could run passed. This isn't a guarantee, so use it "
-                    "alongside your usual referencing."),
+                    "alongside your usual checks."),
     "needs_a_closer_look": Wording(
         title="Some things need a closer look",
-        explanation="At least one check found something worth asking the tenant about. It isn't "
-                    "proof of anything wrong; there is often a simple explanation.",
-        next_steps=["Go through each flagged check and ask the tenant about it."]),
+        explanation="At least one check found something worth asking the applicant about. It "
+                    "isn't proof of anything wrong; there is often a simple explanation.",
+        next_steps=["Go through each flagged check and ask the applicant about it."]),
     "high_risk": Wording(
         title="Several serious problems found",
         explanation="The documents disagree with each other in more than one way. We'd recommend "
-                    "not relying on them until the tenant can explain the differences.",
-        next_steps=["Ask the tenant for documents straight from their bank and employer.",
-                    "Go through each flagged check with the tenant."]),
+                    "not relying on them until the applicant can explain the differences.",
+        next_steps=["Ask the applicant for documents straight from their bank and employer.",
+                    "Go through each flagged check with the applicant."]),
 }
 
-SYSTEM_PROMPT = """You write the wording for a tenant-referencing report read by UK landlords and \
-letting agents. A rules engine has already checked a tenant's bank statements and payslips. You \
-rewrite its findings in plain, calm, friendly British English.
+SYSTEM_PROMPT = """You write the wording for a document verification report. The reader is \
+checking a UK applicant's bank statements and payslips before a decision such as a tenancy, a \
+loan, finance, a mortgage or a job, and you don't know which. A rules engine has already checked \
+the documents. You rewrite its findings in plain, calm, friendly British English.
 
 Rules:
 - Never change, round, add or calculate numbers. Only use numbers that appear in the input for \
@@ -93,8 +96,11 @@ leave it out.
 not proof of fraud. "not_checked" means we couldn't check it, never that it passed. "pass" \
 means the check found nothing wrong.
 - Don't name people, companies or documents; you haven't been given them.
+- Call the person "the applicant". Don't assume what they are applying for: never mention \
+tenants, landlords, rent, lenders or loans. monthly_rent in the input is the monthly payment \
+they are applying for; call it "the monthly payment".
 - title: up to 8 words. explanation: one or two short sentences. next_steps: 0 to 3 short, \
-practical actions for the landlord (none for a pass).
+practical actions for whoever is checking the documents (none for a pass).
 - headline and summary describe the overall verdict; summary is one or two sentences."""
 
 _WORDING_SCHEMA: dict[str, Any] = {

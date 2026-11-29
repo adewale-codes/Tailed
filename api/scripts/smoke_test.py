@@ -5,7 +5,8 @@
 
 Uploads every synthetic fixture exactly as the browser does (chunked, through /api/...), waits
 for each report, compares the verdict with the fixture's expected.json, fetches every evidence
-page image, and checks the privacy page, security headers and API hardening. With --api it also
+page image, checks the wording is neutral (no tenant or landlord), and checks the landing page,
+the upload page, the privacy page, security headers and API hardening. With --api it also
 checks that the API refuses direct calls (403) and only /health is open. It never sends the proxy
 secret itself. Uses only the synthetic documents in /fixtures. Prints no document contents.
 
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -27,6 +29,8 @@ FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 CASES = ["genuine", "edited_balance", "salary_mismatch", "bad_payslip", "name_mismatch",
          "edited_metadata", "multiple_problems"]
 PIECE = int(3.5 * 1024 * 1024)
+# Tallied is for any financial document check, so reports and the upload page never assume a tenancy.
+TENANCY_WORDS = re.compile(r"tenant|landlord|letting agent", re.IGNORECASE)
 
 results: list[tuple[str, bool, str]] = []
 
@@ -87,6 +91,9 @@ def check_report(web: httpx.Client, case: str, report: dict) -> dict:
        f"got {r['verdict']}, expected {want['expected_verdict']}")
     expected_flags = sorted(k for k, v in want["expected_checks"].items() if v == "flag")
     ok(f"{case}: flagged checks", sorted(flags) == expected_flags, ", ".join(flags) or "none")
+    wording = json.dumps([r.get("summary"), [c.get("display") for c in r["checks"]]])
+    found = TENANCY_WORDS.findall(wording)
+    ok(f"{case}: report wording is neutral", not found, ", ".join(sorted(set(found))))
     # Every page the evidence view shows (same rule as findingsOf in web/src/lib/report.ts).
     images = 0
     for c in r["checks"]:
@@ -107,9 +114,24 @@ def check_report(web: httpx.Client, case: str, report: dict) -> dict:
             "wording": r.get("wording_source", "?")}
 
 
+def check_feedback_limit(web: httpx.Client, check_id: str) -> None:
+    """An over-long "What would you use Tallied for?" answer is refused, so nothing is stored."""
+    res = web.post(f"/api/checks/{check_id}/feedback", json={"vote": "up", "use_case": "x" * 201})
+    code = res.json().get("error", {}).get("code") if res.status_code == 400 else None
+    ok("feedback refuses a use-case answer over 200 characters", code == "use_case_too_long",
+       f"HTTP {res.status_code} {code or ''}".strip())
+
+
 def check_site(web: httpx.Client, api: httpx.Client | None) -> None:
     home = web.get("/")
-    ok("home page loads", home.status_code == 200, f"HTTP {home.status_code}")
+    ok("landing page loads", home.status_code == 200 and "Verify bank statements and payslips in minutes"
+       in home.text, f"HTTP {home.status_code}")
+    upload = web.get("/check")
+    ok("upload page loads at /check", upload.status_code == 200
+       and "Verify bank statements and payslips" in upload.text
+       and "e.g. rent, a mortgage or a loan repayment" in upload.text, f"HTTP {upload.status_code}")
+    found = TENANCY_WORDS.findall(upload.text)
+    ok("upload page wording is neutral", not found, ", ".join(sorted(set(found))))
     for header, want in [("referrer-policy", "no-referrer"), ("x-frame-options", "DENY"),
                          ("x-content-type-options", "nosniff")]:
         ok(f"web header {header}", home.headers.get(header) == want, home.headers.get(header) or "missing")
@@ -161,7 +183,7 @@ def main() -> int:
     parser.add_argument("--web", required=True, help="web app URL, e.g. https://tallied.vercel.app")
     parser.add_argument("--api", help="API URL (optional), e.g. https://api.your-domain.co.uk")
     parser.add_argument("--cases", nargs="*", default=CASES)
-    parser.add_argument("--rent", default="1100")
+    parser.add_argument("--rent", default="1100", help="the monthly payment applied for")
     args = parser.parse_args()
 
     web = httpx.Client(base_url=args.web.rstrip("/"), timeout=60, follow_redirects=True)
@@ -182,6 +204,8 @@ def main() -> int:
             if results[-1][2].startswith("429"):
                 break
             continue
+        if not rows:
+            check_feedback_limit(web, report["id"])
         rows.append(check_report(web, case, report))
 
     print("\n| fixture | expected | actual | flags raised | not checked | wording |")

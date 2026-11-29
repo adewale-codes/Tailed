@@ -1,7 +1,7 @@
 [project]
 name = "tallied-api"
 version = "0.1.0"
-description = "Tallied API: checks whether a tenant's bank statements and payslips add up."
+description = "Tallied API: verifies whether bank statements and payslips add up."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",

@@ -4,14 +4,14 @@ import { fillUpload, fixtureFiles, resetLimits, visible } from "./helpers";
 
 /**
  * The upload page must always start fresh: no "Running the sample… 100%", every button enabled, no
- * leftover files, rent, consent, errors or limit message from an earlier run.
+ * leftover files, payment, consent, errors or limit message from an earlier run.
  *
  * Why this needs testing: with cacheComponents, Next.js doesn't unmount a page you leave. It hides it
  * with React's <Activity> and shows the same instance, state and all, when you come back (up to 3
  * routes). The browser's own back/forward cache (bfcache) can also restore a whole frozen page.
  */
 
-const SAMPLE_TITLES = ["A genuine tenant", "An edited bank statement", "Several problems at once"];
+const SAMPLE_TITLES = ["A genuine applicant", "An edited bank statement", "Several problems at once"];
 const genuine = fixtureFiles("genuine");
 const payslip = genuine.find((f) => f.endsWith("payslip_2026-09.pdf"))!;
 
@@ -20,7 +20,7 @@ test.use({ viewport: { width: 1280, height: 900 } });
 
 /** The visible upload page is exactly what a first visit shows. */
 async function expectFreshUploadPage(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/check$/);
   for (const title of SAMPLE_TITLES) {
     const button = page.getByRole("button", { name: `Run this sample: ${title}` });
     await expect(button, `${title}: button is back to its first state`).toBeEnabled();
@@ -31,14 +31,14 @@ async function expectFreshUploadPage(page: Page): Promise<void> {
   await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
   // The real form: nothing picked, typed or ticked, and no limit message.
   await expect(page.locator("[data-remove-file]:visible")).toHaveCount(0);
-  await expect(visible(page, page.getByLabel("Monthly rent"))).toHaveValue("");
-  await expect(visible(page, page.getByLabel(/tenant has agreed/))).not.toBeChecked();
+  await expect(visible(page, page.getByLabel("Monthly payment they're applying for"))).toHaveValue("");
+  await expect(visible(page, page.getByLabel(/permission to check these documents/))).not.toBeChecked();
   await expect(page.locator('button[type="submit"]:visible')).toHaveText("Add a document and tick the consent box");
   await expect(page.getByRole("heading", { name: "You've reached today's limit" })).toHaveCount(0);
 }
 
 async function runSampleToReport(page: Page, title: string): Promise<void> {
-  await page.goto("/");
+  await page.goto("/check");
   await page.getByRole("button", { name: `Run this sample: ${title}` }).click();
   await page.waitForURL(/\/check\//);
   const view = page.getByRole("link", { name: "View report" });
@@ -49,7 +49,7 @@ async function runSampleToReport(page: Page, title: string): Promise<void> {
 }
 
 test("after a sample, 'Check another applicant' shows a fresh upload page", async ({ page }) => {
-  await runSampleToReport(page, "A genuine tenant");
+  await runSampleToReport(page, "A genuine applicant");
   await page.getByRole("link", { name: "Check another applicant" }).click();
   await expectFreshUploadPage(page);
   // And another sample really runs.
@@ -123,7 +123,7 @@ test.describe("browser back/forward cache", () => {
       });
       expect(res.status()).toBe(202);
     }
-    // Leave the upload page while it shows a picked file, a limit message and a typed rent...
+    // Leave the upload page while it shows a picked file, a limit message and a typed payment...
     await fillUpload(page, [payslip]);
     await page.locator('button[type="submit"]').click();
     await expect(page.getByRole("heading", { name: "You've reached today's limit" })).toBeVisible();

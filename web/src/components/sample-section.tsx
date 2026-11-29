@@ -17,7 +17,7 @@ const OUTCOME_BADGE: Record<Sample["outcome"]["tone"], string> = {
 
 /**
  * "No documents to hand? Try a sample": runs a real check, through the normal pipeline, on
- * made-up documents. Samples have their own daily limit and need no tenant consent.
+ * made-up documents. Samples have their own daily limit and need no consent: nobody real is in them.
  */
 export function SampleSection() {
   const router = useRouter();
@@ -48,12 +48,12 @@ export function SampleSection() {
   }
 
   return (
-    <section aria-labelledby={headingId} data-section="samples" className="mt-12">
+    <section id="samples" aria-labelledby={headingId} data-section="samples" className="mt-12 scroll-mt-6">
       <h2 id={headingId} className="text-2xl font-semibold text-ink">
         No documents to hand? Try a sample
       </h2>
       <p className="mt-2 max-w-2xl text-muted">
-        Run a real check on made-up documents and see the live checks, the report and the evidence. The tenant, their
+        Run a real check on made-up documents and see the live checks, the report and the evidence. The applicant, their
         employer and Northgate Bank are all fictional, so there&apos;s no one&apos;s permission to ask. Samples
         don&apos;t count towards your 3 free checks a day.
       </p>
@@ -92,7 +92,7 @@ export function SampleSection() {
               <p className="mt-2 text-ink">{sample.summary}</p>
 
               <p className="mt-4 text-sm font-medium text-ink">
-                {sample.docs.length} documents, monthly rent £{sample.rent.toLocaleString("en-GB")}
+                {sample.docs.length} documents, monthly payment £{sample.rent.toLocaleString("en-GB")}
               </p>
               <ul className="mt-1 grid grid-cols-1 gap-x-6 sm:grid-cols-2" aria-label={`Documents in “${sample.title}”`}>
                 {sample.docs.map((doc) => (

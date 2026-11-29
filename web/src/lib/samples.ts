@@ -12,7 +12,7 @@ export type Sample = {
   title: string;
   summary: string;
   outcome: { label: string; tone: "good" | "closer" | "risk" };
-  rent: number;
+  rent: number; // the monthly payment applied for (sent as monthly_rent)
   docs: SampleDoc[];
 };
 
@@ -27,7 +27,7 @@ const DOCS: SampleDoc[] = [
 export const SAMPLES: Sample[] = [
   {
     id: "genuine",
-    title: "A genuine tenant",
+    title: "A genuine applicant",
     summary: "Jordan Hayes, paid monthly by Brightwater Logistics. Three months of statements and two payslips that all agree.",
     outcome: { label: "Looks good", tone: "good" },
     rent: 1100,
@@ -36,7 +36,7 @@ export const SAMPLES: Sample[] = [
   {
     id: "edited_balance",
     title: "An edited bank statement",
-    summary: "The same tenant, but one balance on the October statement has been changed by £900.",
+    summary: "The same applicant, but one balance on the October statement has been changed by £900.",
     outcome: { label: "Needs a closer look", tone: "closer" },
     rent: 1100,
     docs: DOCS,

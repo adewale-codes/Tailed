@@ -41,7 +41,7 @@ export default function PrivacyPage() {
 
       <Section title="The documents you upload">
         <p>
-          You confirm that the tenant has agreed to you checking their documents before you upload them. While a check
+          Before you upload someone&apos;s documents, you confirm that you have their permission to check them. While a check
           runs, the files are kept in a temporary folder on our server, under random names. They are deleted the moment
           the check finishes, including when something goes wrong. If an upload is abandoned part-way through, what
           arrived is deleted within about an hour.
@@ -56,7 +56,7 @@ export default function PrivacyPage() {
         <p>
           The report contains what we found, including figures, dates and names taken from the documents, plus images of
           the pages where we found something, so you can see the evidence. We don&apos;t keep images of any other pages. It
-          also records the monthly rent you entered. Anyone with the report link can open it, so only share it with
+          also records the monthly payment you entered (such as rent or a loan repayment). Anyone with the report link can open it, so only share it with
           people who should see it.
         </p>
         <p>
@@ -95,9 +95,10 @@ export default function PrivacyPage() {
 
       <Section title="Feedback and emails">
         <p>
-          If you tell us whether a report was useful, we keep your answer and any comment to improve Tallied. It is
-          linked to the overall result of the report (for example &quot;looks good&quot;), not to the documents, and it
-          stays after the report is deleted.
+          If you tell us whether a report was useful, we keep your answer, any comment, and what you told us you&apos;d use
+          Tallied for, to improve Tallied. Please don&apos;t include anyone&apos;s name in these answers. They&apos;re
+          linked to the overall result of the report (for example &quot;looks good&quot;), not to the documents, and they
+          stay after the report is deleted. We never write them to our logs.
         </p>
         <p>
           Leaving your email is optional. We use it only to tell you when Tallied launches, and we keep it separately
@@ -107,8 +108,8 @@ export default function PrivacyPage() {
 
       <Section title="Limits and usage counts">
         <p>
-          Each person can run 3 free checks a day, plus 10 checks of our made-up sample documents. To enforce this we
-          keep a scrambled version of your IP address (a one-way hash) for 2 days. We never store the IP address itself.
+          Each person can run 3 free checks a day. To enforce this we keep a scrambled version of your IP address (a
+          one-way hash) for 2 days. We never store the IP address itself.
         </p>
         <p>
           We count how many checks are started, finished and viewed, and how often feedback is left. These counts use an

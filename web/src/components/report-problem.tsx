@@ -7,7 +7,7 @@ import { StatePanel, buttonPrimary, buttonSecondary } from "./state-panel";
 /** Every non-ready report state: still running, failed, deleted (410), unknown or unreachable. */
 export function ReportProblem({ id, state }: { id: string; state: Exclude<ReportState, { kind: "ready" }> }) {
   const newCheck = (
-    <Link href="/" className={buttonPrimary}>
+    <Link href="/check" className={buttonPrimary}>
       Check another applicant
     </Link>
   );
@@ -16,7 +16,7 @@ export function ReportProblem({ id, state }: { id: string; state: Exclude<Report
       return (
         <StatePanel title="This report has been deleted" headingLevel={1} actions={newCheck}>
           <p>
-            We delete every report 24 hours after the check, to protect the tenant&apos;s privacy. The documents, the
+            We delete every report 24 hours after the check, to protect the applicant&apos;s privacy. The documents, the
             page images and the report are all gone.
           </p>
           <p className="text-muted">To see the results again, run a new check with the same documents.</p>
@@ -59,7 +59,7 @@ export function ReportProblem({ id, state }: { id: string; state: Exclude<Report
               <button type="button" className={buttonPrimary} onClick={() => window.location.reload()}>
                 Try again
               </button>
-              <Link href="/" className={buttonSecondary}>
+              <Link href="/check" className={buttonSecondary}>
                 Check another applicant
               </Link>
             </>

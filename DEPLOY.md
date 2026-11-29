@@ -454,8 +454,10 @@ for `feedback` and `events`, and 0 for `checks`. Write down the date of each suc
 ## 11. Final end-to-end test against the deployed URLs
 
 This uploads all seven synthetic fixtures through the live web app, exactly as a browser would, and
-checks every verdict, every evidence image, the privacy page, the security headers and the API
-hardening. That's 7 checks from your IP, so:
+checks every verdict, every evidence image, that the report wording never assumes a tenancy, the
+landing page (`/`), the upload page (`/check`), the privacy page, the security headers and the API
+hardening. It also checks that feedback refuses a "What would you use Tallied for?" answer over 200
+characters (nothing is stored). That's 7 checks from your IP, so:
 
 1. `heroku config:set CHECKS_PER_IP_PER_DAY=10 -a YOUR-APP`
 2. Run:
@@ -466,7 +468,8 @@ hardening. That's 7 checks from your IP, so:
    Expect `N/N checks passed`, and a table where every fixture's actual verdict matches the expected
    one. "privacy placeholders filled in" fails until you've filled in `web/src/app/privacy/page.tsx`.
 3. `heroku config:set CHECKS_PER_IP_PER_DAY=3 -a YOUR-APP`
-4. On your phone, upload one fixture, open the report, tap a flag, and leave feedback.
+4. On your phone, open the landing page, tap "Check documents free", upload one fixture, open the
+   report, tap a flag, and leave feedback, including an answer to "What would you use Tallied for?".
 
 ## 12. Monitoring
 
@@ -495,7 +498,8 @@ hardening. That's 7 checks from your IP, so:
 - [ ] Run the live AI tests once with a real key: `uv run pytest -m live_ai -s`
 - [ ] Multi-factor authentication on Heroku, Vercel and GitHub
 - [ ] Monitoring (section 12) and a tested restore of the feedback backup (section 10)
-- [ ] Test with your own real statements first, then 5 to 10 friendly agents or landlords
+- [ ] Test with your own real statements first, then 5 to 10 friendly testers from the use cases on
+      the landing page (for example landlords, mortgage brokers, lenders or HR teams)
 - [ ] Decide what you'll measure, and look at it weekly with `scripts/funnel.py` (section 7). Its first
       table, real checks, is the launch metric. Sample checks are listed after it and never mixed in:
   - checks finished as a share of checks started

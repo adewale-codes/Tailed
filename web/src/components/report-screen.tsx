@@ -204,7 +204,7 @@ function ReportView({ report }: { report: Report }) {
       <section className="rounded-xl border border-line bg-surface p-4 text-sm text-muted sm:p-5">
         <p>
           <span className="font-medium text-ink">This page expires {expiryText(report.expires_at)}.</span> We
-          delete the report and the page images 24 hours after the check, to protect the tenant&apos;s privacy. The
+          delete the report and the page images 24 hours after the check, to protect the applicant&apos;s privacy. The
           original documents were deleted as soon as the check finished.
         </p>
         <p className="mt-2">
@@ -216,7 +216,7 @@ function ReportView({ report }: { report: Report }) {
       <FeedbackForm reportId={report.id} />
 
       <div className="border-t border-line pt-8">
-        <Link href="/" className={buttonSecondary}>
+        <Link href="/check" className={buttonSecondary}>
           Check another applicant
         </Link>
       </div>
@@ -286,19 +286,19 @@ function AffordabilityPanel({ a }: { a: Report["report"]["affordability"] }) {
       </h2>
       {value === null ? (
         <p className="mt-3 text-ink">
-          We couldn&apos;t work out the tenant&apos;s monthly income from these documents, so we can&apos;t compare it
-          with the rent of {gbp(a.monthly_rent)}.
+          We couldn&apos;t work out the applicant&apos;s monthly income from these documents, so we can&apos;t
+          compare it with the monthly payment of {gbp(a.monthly_rent)}.
         </p>
       ) : (
         <>
           <p className="mt-3 text-ink">
-            Rent of <span className="font-semibold">{gbp(a.monthly_rent)}</span> is{" "}
+            The monthly payment of <span className="font-semibold">{gbp(a.monthly_rent)}</span> is{" "}
             <span className="font-semibold">{value}%</span> of the {basis} ({gbp(income)} a month).
           </p>
           <div
             className="mt-4 h-3 overflow-hidden rounded-full bg-line"
             role="img"
-            aria-label={`Rent is ${value}% of monthly income`}
+            aria-label={`The monthly payment is ${value}% of monthly income`}
           >
             {reduce ? (
               <div
@@ -328,7 +328,7 @@ function AffordabilityPanel({ a }: { a: Report["report"]["affordability"] }) {
               <Fact label="Average paid in each month (statements)" value={gbp(a.average_monthly_income_in_account)} />
             ) : null}
             {a.rent_pct_of_account_income && a.rent_pct_of_payslip_net ? (
-              <Fact label="Rent as a share of money paid in" value={`${a.rent_pct_of_account_income}%`} />
+              <Fact label="Payment as a share of money paid in" value={`${a.rent_pct_of_account_income}%`} />
             ) : null}
             {a.months_covered ? <Fact label="Months of statements" value={a.months_covered} /> : null}
           </dl>

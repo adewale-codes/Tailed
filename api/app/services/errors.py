@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 MESSAGES: dict[str, tuple[int, str]] = {
-    "consent_required": (400, "Please confirm you have the tenant's permission to check these "
+    "consent_required": (400, "Please confirm you have this person's permission to check these "
                               "documents."),
     "no_files": (400, "Please add at least one bank statement or payslip."),
     "too_many_files": (400, "Please upload no more than {max_files} files per check."),
-    "invalid_rent": (400, "Please enter the monthly rent as a number, for example 1100."),
+    "invalid_rent": (400, "Please enter the monthly payment as a number, for example 1100."),
     "file_too_large": (413, "Each file must be under {max_file_mb} MB."),
     "upload_too_large": (413, "This upload is too large. Please send no more than {max_files} files "
                               "of up to {max_file_mb} MB each."),
@@ -25,10 +25,12 @@ MESSAGES: dict[str, tuple[int, str]] = {
     "chunk_too_large": (413, "That piece of the upload was too large."),
     "check_not_found": (404, "We couldn't find that check. Please check the link."),
     "check_expired": (410, "This report has been deleted. We delete every report and its "
-                           "documents 24 hours after the check, to protect the tenant's privacy."),
+                           "documents 24 hours after the check, to protect the applicant's privacy."),
     "page_not_found": (404, "We couldn't find that page."),
     "invalid_feedback": (400, "Please choose one of the options shown."),
     "invalid_email": (400, "That email address doesn't look right."),
+    "use_case_too_long": (400, "Please keep what you'd use Tallied for to {max_use_case} characters "
+                               "or fewer."),
     "invalid_request": (400, "Something in the request wasn't right. Please try again."),
     "not_found": (404, "There's nothing here."),
     "forbidden": (403, "This service only answers requests from the Tallied website."),

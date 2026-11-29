@@ -360,7 +360,7 @@ function FailedState({ error, names }: { error?: ApiError; names?: string[] }) {
         title="We couldn't read these documents"
         headingLevel={1}
         actions={
-          <Link href="/" className={buttonPrimary}>
+          <Link href="/check" className={buttonPrimary}>
             Try different files
           </Link>
         }
@@ -380,7 +380,7 @@ function FailedState({ error, names }: { error?: ApiError; names?: string[] }) {
       title="Something went wrong on our side"
       headingLevel={1}
       actions={
-        <Link href="/" className={buttonPrimary}>
+        <Link href="/check" className={buttonPrimary}>
           Start a new check
         </Link>
       }
@@ -398,7 +398,7 @@ function ProblemState({ problem, onRetry }: { problem: Problem; onRetry: () => v
         title="We couldn't find this check"
         headingLevel={1}
         actions={
-          <Link href="/" className={buttonPrimary}>
+          <Link href="/check" className={buttonPrimary}>
             Start a new check
           </Link>
         }
@@ -413,14 +413,14 @@ function ProblemState({ problem, onRetry }: { problem: Problem; onRetry: () => v
         title="This check has been deleted"
         headingLevel={1}
         actions={
-          <Link href="/" className={buttonPrimary}>
+          <Link href="/check" className={buttonPrimary}>
             Start a new check
           </Link>
         }
       >
         <p>
           {problem.message ||
-            "We delete every report and its documents 24 hours after the check, to protect the tenant's privacy."}
+            "We delete every report and its documents 24 hours after the check, to protect the applicant's privacy."}
         </p>
       </StatePanel>
     );
@@ -435,7 +435,7 @@ function ProblemState({ problem, onRetry }: { problem: Problem; onRetry: () => v
           <button type="button" onClick={onRetry} className={buttonPrimary}>
             Try again
           </button>
-          <Link href="/" className={buttonSecondary}>
+          <Link href="/check" className={buttonSecondary}>
             Start a new check
           </Link>
         </>

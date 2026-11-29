@@ -421,6 +421,55 @@ def test_feedback_follow_up_is_stored(client, settings, db) -> None:
 
 
 # ---------------------------------------------------------------------------
+# "What would you use Tallied for?": optional free text, stored with the feedback, never logged
+# ---------------------------------------------------------------------------
+
+
+USE_CASE = "Onboarding   customers for\tcar finance"
+
+
+def test_use_case_is_stored_with_the_feedback_and_never_logged(client, settings, db, caplog) -> None:
+    check_id = upload(client).json()["id"]
+    with caplog.at_level("DEBUG"):
+        res = client.post(f"/checks/{check_id}/feedback", json={"vote": "up", "use_case": USE_CASE})
+    assert res.status_code == 201
+    # Whitespace is tidied; the answer sits on the feedback row only.
+    assert sql(db, "SELECT vote, use_case FROM feedback") == [("up", "Onboarding customers for car finance")]
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert "car finance" not in logged and "Onboarding" not in logged
+    assert sql(db, "SELECT count(*) FROM events WHERE detail LIKE '%finance%'")[0][0] == 0
+    assert "car finance" not in client.get(f"/checks/{check_id}").text
+    # Like the rest of the feedback, it outlives the report.
+    _age(db, check_id, 25)
+    run_cleanup()
+    assert sql(db, "SELECT use_case FROM feedback") == [("Onboarding customers for car finance",)]
+
+
+def test_use_case_is_optional(client, settings, db) -> None:
+    check_id = upload(client).json()["id"]
+    for body in ({"vote": "up"}, {"vote": "down", "use_case": None}, {"vote": "up", "use_case": "   "}):
+        assert client.post(f"/checks/{check_id}/feedback", json=body).status_code == 201
+    assert sql(db, "SELECT use_case FROM feedback") == [(None,), (None,), (None,)]
+
+
+def test_use_case_limit_is_200_characters(client, settings, db, caplog) -> None:
+    check_id = upload(client).json()["id"]
+    assert client.post(f"/checks/{check_id}/feedback",
+                       json={"vote": "up", "use_case": "a" * 200}).status_code == 201
+    secret = "Jordan Hayes " + "b" * 190
+    with caplog.at_level("DEBUG"):
+        for too_long in (secret, "c" * 2001):
+            res = client.post(f"/checks/{check_id}/feedback", json={"vote": "up", "use_case": too_long})
+            assert res.status_code == 400
+    assert res.json()["error"]["code"] == "invalid_feedback"  # over the loose 2,000 cap
+    first = client.post(f"/checks/{check_id}/feedback", json={"vote": "up", "use_case": secret}).json()
+    assert first["error"] == {"code": "use_case_too_long",
+                              "message": "Please keep what you'd use Tallied for to 200 characters or fewer."}
+    assert "Jordan" not in "\n".join(r.getMessage() for r in caplog.records)
+    assert sql(db, "SELECT count(*) FROM feedback")[0][0] == 1
+
+
+# ---------------------------------------------------------------------------
 # Analytics (cookie-free events table)
 # ---------------------------------------------------------------------------
 

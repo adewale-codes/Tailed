@@ -60,12 +60,12 @@ export function checkDatabase(): void {
   db("check");
 }
 
-/** Fill the upload form with files, a rent and consent (the submit button is then enabled). */
+/** Fill the upload form with files, a monthly payment and consent (the submit button is then enabled). */
 export async function fillUpload(page: Page, files: string[], rent = "1100"): Promise<void> {
-  await page.goto("/");
+  await page.goto("/check");
   await page.locator('input[type="file"]').setInputFiles(files);
-  await visible(page, page.getByLabel("Monthly rent")).fill(rent);
-  await visible(page, page.getByLabel(/tenant has agreed/)).check();
+  await visible(page, page.getByLabel("Monthly payment they're applying for")).fill(rent);
+  await visible(page, page.getByLabel(/permission to check these documents/)).check();
 }
 
 /**

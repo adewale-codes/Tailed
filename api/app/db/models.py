@@ -113,6 +113,9 @@ class Feedback(Base):
     verdict: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # Answer to the follow-up question shown after the vote (one of a few fixed choices).
     follow_up: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Optional free-text answer to "What would you use Tallied for?" (up to 200 characters). Kept
+    # with the feedback, never logged, and never copied into events or reports.
+    use_case: Mapped[str | None] = mapped_column(String(200), nullable=True)
     contact_id: Mapped[int | None] = mapped_column(
         ForeignKey("feedback_contacts.id", ondelete="SET NULL"), nullable=True)
     # Feedback on a sample check's report (made-up documents), kept apart from launch metrics.

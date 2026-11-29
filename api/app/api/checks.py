@@ -66,7 +66,7 @@ async def create_check(
     sample: str | None = Form(default=None),
 ) -> dict:
     settings = get_settings()
-    # A sample is made-up documents: no tenant, so no consent, and its own fixed rent. Whether the
+    # A sample is made-up documents: no real applicant, so no consent, and its own fixed payment. Whether the
     # files really are the sample is checked below, before anything is counted or stored.
     spec = get_sample(sample)
     if spec is None and (consent or "").strip().lower() not in {"true", "1", "yes", "on"}:
@@ -184,11 +184,17 @@ FOLLOW_UPS: dict[str, set[str]] = {
 }
 
 
+# "What would you use Tallied for?": optional free text, stored with the feedback, never logged.
+MAX_USE_CASE = 200
+
+
 class FeedbackIn(BaseModel):
     vote: Literal["up", "down"]
     follow_up: str | None = Field(default=None, max_length=64)
     comment: str | None = Field(default=None, max_length=2000)
     email: str | None = Field(default=None, max_length=320)
+    # A loose cap here; the real 200-character limit is checked after trimming, with its own message.
+    use_case: str | None = Field(default=None, max_length=2000)
 
 
 class EventIn(BaseModel):
@@ -203,6 +209,9 @@ def post_feedback(check_id: str, body: FeedbackIn) -> dict:
         raise ApiError("invalid_email")
     if body.follow_up is not None and body.follow_up not in FOLLOW_UPS[body.vote]:
         raise ApiError("invalid_feedback")
+    use_case = " ".join((body.use_case or "").split()) or None
+    if use_case and len(use_case) > MAX_USE_CASE:
+        raise ApiError("use_case_too_long", max_use_case=MAX_USE_CASE)
     verdict = (check.report or {}).get("report", {}).get("verdict")
     with session_scope() as s:
         contact = None
@@ -211,7 +220,7 @@ def post_feedback(check_id: str, body: FeedbackIn) -> dict:
             s.add(contact)
             s.flush()
         s.add(Feedback(check_id=check_id, vote=body.vote, follow_up=body.follow_up,
-                       comment=(body.comment or "").strip() or None,
+                       comment=(body.comment or "").strip() or None, use_case=use_case,
                        verdict=verdict, contact_id=contact.id if contact else None,
                        sample=check.sample_id is not None))
     analytics.record("feedback_sent", check_id, body.vote)

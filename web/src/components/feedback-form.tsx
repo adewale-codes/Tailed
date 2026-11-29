@@ -30,18 +30,30 @@ const FOLLOW_UP: Record<Vote, { question: string; options: { value: string; labe
   },
 };
 
+// "What would you use Tallied for?": optional, up to 200 characters (the API checks the same limit).
+export const MAX_USE_CASE = 200;
+
 const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
 
 export function FeedbackForm({ reportId }: { reportId: string }) {
   const [vote, setVote] = useState<Vote | null>(null);
   const [followUp, setFollowUp] = useState<string | null>(null);
   const [comment, setComment] = useState("");
+  const [useCase, setUseCase] = useState("");
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const thanksRef = useRef<HTMLDivElement>(null);
-  const ids = { heading: useId(), followUp: useId(), comment: useId(), email: useId(), emailHint: useId() };
+  const ids = {
+    heading: useId(),
+    followUp: useId(),
+    comment: useId(),
+    useCase: useId(),
+    useCaseHint: useId(),
+    email: useId(),
+    emailHint: useId(),
+  };
   const emailInvalid = email.trim() !== "" && !EMAIL_RE.test(email.trim());
   const reduce = usePrefersReducedMotion();
 
@@ -64,6 +76,7 @@ export function FeedbackForm({ reportId }: { reportId: string }) {
           vote,
           follow_up: followUp,
           comment: comment.trim() || null,
+          use_case: useCase.trim() || null,
           email: email.trim() || null,
         }),
       });
@@ -194,6 +207,29 @@ export function FeedbackForm({ reportId }: { reportId: string }) {
                         onChange={(e) => setComment(e.target.value)}
                         className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2 text-ink focus-visible:border-accent"
                       />
+                    </div>
+
+                    <div>
+                      <label htmlFor={ids.useCase} className="block font-medium text-ink">
+                        What would you use Tallied for? <span className="font-normal text-muted">(optional)</span>
+                      </label>
+                      <p id={ids.useCaseHint} className="mt-1 text-sm text-muted">
+                        For example checking rental applicants or onboarding loan customers. Please don&apos;t include
+                        anyone&apos;s name. Up to 200 characters.
+                      </p>
+                      <input
+                        id={ids.useCase}
+                        type="text"
+                        autoComplete="off"
+                        maxLength={MAX_USE_CASE}
+                        value={useCase}
+                        onChange={(e) => setUseCase(e.target.value)}
+                        aria-describedby={ids.useCaseHint}
+                        className="mt-2 h-12 w-full rounded-lg border border-line bg-surface px-3 text-ink focus-visible:border-accent"
+                      />
+                      <p className="mt-1 text-right text-sm text-muted" aria-hidden="true">
+                        {useCase.length}/{MAX_USE_CASE}
+                      </p>
                     </div>
 
                     <div>

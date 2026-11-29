@@ -65,7 +65,7 @@ for (const [i, c] of CASES.entries()) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(onPhone ? 390 : 1280);
 
       // Affordability bar fills to the reported percentage once scrolled into view
-      const bar = page.locator('[role=img][aria-label^="Rent is"]:visible > div');
+      const bar = page.locator('[role=img][aria-label^="The monthly payment is"]:visible > div');
       await bar.scrollIntoViewIfNeeded();
       const pct = Number(r.affordability.rent_pct_of_payslip_net ?? r.affordability.rent_pct_of_account_income);
       await expect
@@ -142,7 +142,15 @@ for (const [i, c] of CASES.entries()) {
         await visible(page, page.getByLabel(fb.answer)).check();
         await visible(page, page.getByLabel("Anything else?")).fill(`E2E test comment for ${c}`);
         if (fb.email) await visible(page, page.getByLabel("Email for launch news")).fill(`e2e-${c}@example.com`);
+        // "What would you use Tallied for?": optional, capped at 200 characters in the browser too.
+        const useCase = visible(page, page.getByLabel("What would you use Tallied for?"));
+        await expect(useCase).toHaveAccessibleDescription(/don't include anyone's name/);
+        await useCase.fill(`E2E use case for ${c} `.padEnd(250, "x"));
+        await expect(useCase).toHaveValue(new RegExp(`^E2E use case for ${c} x+$`));
+        expect((await useCase.inputValue()).length).toBe(200);
+        const sent = page.waitForRequest((r) => r.url().endsWith("/feedback") && r.method() === "POST");
         await page.getByRole("button", { name: "Send feedback" }).click();
+        expect((await sent).postDataJSON().use_case).toMatch(new RegExp(`^E2E use case for ${c} x+$`));
         await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();
       }
     });

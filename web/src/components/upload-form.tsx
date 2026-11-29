@@ -34,7 +34,7 @@ export function parseRent(raw: string): number | null {
 export function missingStep(fileCount: number, consent: boolean, rentOk: boolean): string | null {
   if (fileCount === 0 && !consent) return "Add a document and tick the consent box";
   if (fileCount === 0) return "Add at least one document";
-  if (!rentOk) return "Enter the monthly rent";
+  if (!rentOk) return "Enter the monthly payment";
   if (!consent) return "Tick the consent box to continue";
   return null;
 }
@@ -161,10 +161,10 @@ export function UploadForm() {
     <form onSubmit={onSubmit} noValidate className="space-y-8">
       <div>
         <label htmlFor={rentId} className="block font-medium text-ink">
-          Monthly rent
+          Monthly payment they&apos;re applying for
         </label>
         <p id={rentHintId} className="mt-1 text-sm text-muted">
-          We compare this with the tenant&apos;s take-home pay.
+          e.g. rent, a mortgage or a loan repayment
         </p>
         <div className="relative mt-2 max-w-60">
           <span
@@ -189,7 +189,7 @@ export function UploadForm() {
         </div>
         {showRentError ? (
           <p id={rentErrorId} className="mt-2 text-sm text-risk">
-            Enter the rent as a number, like 1100 or 1,100.50.
+            Enter the payment as a number, like 1100 or 1,100.50.
           </p>
         ) : null}
       </div>
@@ -304,7 +304,7 @@ export function UploadForm() {
           className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
         />
         <label htmlFor={consentId} className="text-ink">
-          The tenant has agreed to me checking these documents.
+          I have this person&apos;s permission to check these documents.
           <span className="mt-1 block text-sm text-muted">
             We delete the documents as soon as the check finishes, and the report after 24 hours.{" "}
             <Link href="/privacy" className="text-accent underline underline-offset-4 hover:text-accent-hover">

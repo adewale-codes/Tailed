@@ -1,7 +1,10 @@
 # Tallied
 
-Free MVP: upload a UK tenant's bank statements and payslips (no account needed) and get a plain-English
-report on whether the story adds up, with evidence and a feedback form.
+Financial document verification, free beta: upload an applicant's UK bank statements and payslips (no
+account needed) and get a plain-English report on whether the story adds up, with the evidence for
+every finding and a feedback form. It's built for anyone who has to check proof of income: lettings,
+loans and credit, mortgage brokers, car finance, buy now pay later, fintech onboarding, HR and
+accountants.
 
 ```
 api/       Python 3.12 FastAPI app (uv, pytest, ruff)
@@ -37,11 +40,11 @@ http://localhost:8000/docs.
 |---|---|---|
 | POST | `/uploads` | Opens a chunked upload session (the web app uses this to stay under Vercel's 4.5 MB request cap) |
 | POST | `/uploads/{id}/chunks` | Multipart: `index`, `offset`, `name`, `chunk` (up to 4 MB) |
-| POST | `/checks` | Multipart: `files` (1-12 PDF/JPG/PNG, 10 MB each) or `upload_id`, plus `monthly_rent`, `consent=true`. Returns an id; processing runs in the background |
+| POST | `/checks` | Multipart: `files` (1-12 PDF/JPG/PNG, 10 MB each) or `upload_id`, plus `monthly_rent` (the monthly payment applied for: rent, a mortgage or a loan repayment; the field keeps its original name), `consent=true`. Returns an id; processing runs in the background |
 | GET | `/checks/{id}/progress` | Which of the seven checks are done (poll this) |
 | GET | `/checks/{id}` | The finished report (202 while processing, 410 after 24 hours) |
 | GET | `/checks/{id}/pages/{file}/{page}` | Image (WebP) of a page with a finding, for the evidence view. Only those pages are stored |
-| POST | `/checks/{id}/feedback` | `{"vote": "up"\|"down", "follow_up"?, "comment"?, "email"?}` |
+| POST | `/checks/{id}/feedback` | `{"vote": "up"\|"down", "follow_up"?, "comment"?, "use_case"?, "email"?}`. `use_case` answers "What would you use Tallied for?" (up to 200 characters, stored with the feedback, never logged) |
 | POST | `/checks/{id}/events` | `{"name": "report_viewed"\|"evidence_opened"}` (analytics, no cookies) |
 
 ```bash
@@ -97,7 +100,8 @@ npm run dev
 
 Open http://localhost:3000 (the API must be running too).
 
-- `/` is the upload screen. `/check/[id]` shows the live checks. `/report/[id]` is the report, and
+- `/` is the landing page. `/check` is the upload screen, with the samples at `/check#samples`.
+  `/check/[id]` shows the live checks. `/report/[id]` is the report, and
   `/report/[id]/evidence/[findingId]` shows each finding highlighted on the page image.
 - The browser only ever calls this app's own `/api/checks...` routes. They forward to the API from the
   server, so `API_URL` and `WEB_PROXY_SECRET` (in `web/.env.local`) never reach the browser.
@@ -181,7 +185,9 @@ Cookie-free and self-hosted: an `events` table holding an event name, a time and
 the check id. There's no IP address, user agent, cookie or document data. Events: check started,
 finished (or failed), report viewed, evidence opened, feedback sent and email left. Events from
 "Try a sample" checks (made-up documents, `api/app/samples.py`) carry `sample = true`, and the funnel
-prints real checks (the launch metrics) and sample checks as separate tables. To see the funnel:
+prints real checks (the launch metrics) and sample checks as separate tables. It then lists every
+answer to "What would you use Tallied for?" from the last 7 days (read from the feedback table, and
+marked when they came from a sample check). To see the funnel:
 
 ```bash
 cd api

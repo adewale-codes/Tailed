@@ -291,6 +291,44 @@ def test_sample_events_and_feedback_are_tagged_and_kept_out_of_funnel(client, se
     assert "Yes 0, Not really 1" in real_part and "Yes 1, Not really 0" in sample_part
 
 
+def test_funnel_lists_use_case_answers_from_the_last_7_days(client, settings, db, capsys) -> None:
+    sample_id = run_sample(client, "genuine").json()["id"]
+    real_id = real_check(client).json()["id"]
+    answers = [(real_id, "Checking rental applicants"), (sample_id, "Onboarding loan customers"),
+               (real_id, "Old answer from last month")]
+    for check_id, answer in answers:
+        assert client.post(f"/checks/{check_id}/feedback",
+                           json={"vote": "up", "use_case": answer}).status_code == 201
+    assert client.post(f"/checks/{real_id}/feedback", json={"vote": "down"}).status_code == 201  # no answer
+    sql(db, "UPDATE feedback SET created_at = now() - interval '8 days' WHERE use_case LIKE 'Old%'")
+
+    listed = analytics.use_case_answers(7)
+    assert [(a["use_case"], a["sample"]) for a in listed] == [
+        ("Onboarding loan customers", True), ("Checking rental applicants", False)]  # newest first
+
+    import runpy
+    import sys
+
+    sys.argv = ["funnel.py"]
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(REPO / "api" / "scripts" / "funnel.py"), run_name="__main__")
+    out = capsys.readouterr().out
+    section = out.split('"What would you use Tallied for?", last 7 days')[1]
+    assert "(2 answers)" in section
+    assert "Onboarding loan customers  (sample check)" in section
+    assert "Checking rental applicants" in section and "Old answer" not in section
+
+
+def test_funnel_says_when_there_are_no_use_case_answers(client, settings, db, capsys) -> None:
+    import runpy
+    import sys
+
+    sys.argv = ["funnel.py"]
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(REPO / "api" / "scripts" / "funnel.py"), run_name="__main__")
+    assert "(0 answers)\n\nNo answers yet." in capsys.readouterr().out
+
+
 # ---------------------------------------------------------------------------
 # Rejections are logged with a reason code only (never file names or contents)
 # ---------------------------------------------------------------------------
