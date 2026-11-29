@@ -147,5 +147,8 @@ def remove_stale_uploads(now: datetime) -> int:
 
 
 if __name__ == "__main__":
+    from app.logs import quiet_third_party_loggers
+
     logging.basicConfig(level=logging.INFO)
+    quiet_third_party_loggers()
     run_cleanup()

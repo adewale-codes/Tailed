@@ -15,6 +15,7 @@ from app.ai_guard import set_guard
 from app.api.checks import router as checks_router
 from app.api.uploads import router as uploads_router
 from app.config import get_settings
+from app.logs import quiet_third_party_loggers
 from app.services.cleanup import fail_interrupted_checks, run_cleanup
 from app.services.errors import MESSAGES, ApiError
 from app.services.limits import has_proxy_secret, reserve_ai_call
@@ -23,6 +24,9 @@ from app.services.uploads import MAX_CHUNK_BYTES
 # Logging policy: only check IDs, timings and error types. Never document
 # contents, transaction lines, names or amounts.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# Again, now that every library is imported: the Anthropic SDK raises its own and httpx's level at
+# import time if ANTHROPIC_LOG is set. Third-party loggers stay at WARNING (see app/logs.py).
+quiet_third_party_loggers()
 log = logging.getLogger("tallied")
 
 settings = get_settings()

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import string
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -994,3 +996,63 @@ def test_production_refuses_to_start_without_a_strong_secret(settings, monkeypat
 def test_production_starts_with_a_strong_secret(production) -> None:
     with TestClient(app) as c:
         assert c.get("/health").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Logs never contain names, employers, amounts or document text, including from outbound HTTP
+# ---------------------------------------------------------------------------
+
+
+EMPLOYER = "Brightwater Logistics"  # the fictional employer on the fixture payslips
+
+
+def live_companies_house(monkeypatch, found: bool = True) -> list[str]:
+    """The real Companies House client, on a mock transport: httpx builds and logs requests exactly
+    as it does live, but nothing leaves the machine. Returns the URLs it was asked for."""
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if request.url.path == "/search/companies":
+            items = [{"title": "BRIGHTWATER LOGISTICS LIMITED", "company_number": "00000000",
+                      "company_status": "active", "date_of_creation": "2014-03-11"}] if found else []
+            return httpx.Response(200, json={"items": items})
+        return httpx.Response(200, json={
+            "company_name": "BRIGHTWATER LOGISTICS LIMITED", "company_status": "active",
+            "date_of_creation": "2014-03-11",
+            "accounts": {"last_accounts": {"period_end_on": "2025-12-31"}}})
+
+    real = processing.CompaniesHouseClient
+    monkeypatch.setattr(processing, "CompaniesHouseClient",
+                        lambda key: real("test-key", transport=httpx.MockTransport(handler)))
+    return asked
+
+
+def test_logs_never_contain_names_employers_or_amounts(client, settings, monkeypatch, caplog) -> None:
+    asked = live_companies_house(monkeypatch)
+    caplog.set_level(logging.DEBUG)  # everything the root logger would let through, at any level
+    res = upload(client)
+    assert res.status_code == 202, res.text
+    report = client.get(f"/checks/{res.json()['id']}").json()
+
+    # The employer really was looked up over HTTP, so httpx had the chance to log its URL.
+    assert any("/search/companies" in url and "Brightwater" in url for url in asked)
+    employer = next(c for c in report["report"]["checks"] if c["id"] == "employer_real")
+    assert employer["status"] == "pass"
+
+    assert caplog.records, "nothing was captured, so this test would prove nothing"
+    net = report["report"]["affordability"]["payslip_net_pay"]  # e.g. "2650.00"
+    forbidden = [EMPLOYER, "Brightwater+Logistics", "BRIGHTWATER", "Jordan", "Hayes",
+                 net, f"{float(net):,.2f}", "statement_2026", "payslip_2026", "api.company-information"]
+    leaks = sorted({(r.name, r.levelname, word) for r in caplog.records
+                    for word in forbidden
+                    if word.lower() in f"{r.getMessage()} {r.args}".lower()})
+    assert leaks == [], "leaked (logger, level, what): " + "; ".join(map(str, leaks))
+
+
+def test_outbound_http_loggers_are_quiet() -> None:
+    """httpx, httpcore, the Anthropic SDK and urllib3 log request URLs and bodies below WARNING."""
+    for name in ("httpx", "httpcore", "anthropic", "urllib3", "pdfminer"):
+        # The logger's own level, not the inherited one: pytest leaves the root at WARNING, but
+        # production sets it to INFO (app/main.py), where these would otherwise log every request.
+        assert logging.getLogger(name).level >= logging.WARNING, name

@@ -85,8 +85,9 @@ async def create_check(
     else:
         folder, uploads = await save_uploads(files)
     try:
-        if spec:
-            require_sample_files(spec, uploads)
+        # Only a verified sample (every file's SHA-256 matched) gets the sample's fixed company list.
+        # Everything else, whatever the browser sent, uses the live Companies House register.
+        verified = require_sample_files(spec, uploads) if spec else None
         if not consume_check(hashed, limit):  # atomic; catches concurrent requests
             raise _limit_error(limit_code, limit)
         check_id = new_check_id()
@@ -102,7 +103,7 @@ async def create_check(
         raise
 
     analytics.record("check_started", check_id)
-    background.add_task(run_check, check_id, folder, uploads, rent)
+    background.add_task(run_check, check_id, folder, uploads, rent, verified.companies if verified else None)
     return {"id": check_id, "status": "queued",
             "progress_url": f"/checks/{check_id}/progress", "report_url": f"/checks/{check_id}",
             "expires_at": (now + timedelta(hours=settings.report_ttl_hours)).isoformat(),

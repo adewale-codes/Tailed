@@ -12,6 +12,13 @@ secret itself. Uses only the synthetic documents in /fixtures. Prints no documen
 
 Each fixture is one check, so 7 checks from your IP: raise CHECKS_PER_IP_PER_DAY on the API for
 the run (see DEPLOY.md), or use --cases to run a few at a time.
+
+Employer check: the site must have COMPANIES_HOUSE_API_KEY set (production does). The fixtures'
+employer is fictional, so for these real uploads the live register can't find it: employer_real
+must be flagged "not found", and each verdict must be what the engine's rule gives for that.
+Then it runs the three "Try a sample" checks the way the web app does, and each must match its
+card's label (Looks good, Needs a closer look, High risk), with employer_real passing from the
+sample's fixed company list. Skip them with --no-samples. They use the separate sample limit.
 """
 
 from __future__ import annotations
@@ -22,10 +29,20 @@ import re
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.checks.engine import decide_verdict  # noqa: E402
+from app.samples import SAMPLES  # noqa: E402
+
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
+# Each sample's card label (web/src/lib/samples.ts) and the verdict it must produce.
+SAMPLE_LABELS = {"genuine": ("Looks good", "looks_good"),
+                 "edited_balance": ("Needs a closer look", "needs_a_closer_look"),
+                 "multiple_problems": ("High risk", "high_risk")}
 CASES = ["genuine", "edited_balance", "salary_mismatch", "bad_payslip", "name_mismatch",
          "edited_metadata", "multiple_problems"]
 PIECE = int(3.5 * 1024 * 1024)
@@ -42,26 +59,44 @@ def ok(name: str, passed: bool, detail: str = "") -> bool:
 
 
 def run_case(web: httpx.Client, case: str, rent: str) -> dict | None:
-    files = sorted((FIXTURES / case).glob("*.pdf"))
-    res = web.post("/api/uploads")
+    """A real upload of one fixture, as the browser sends it (no sample)."""
+    files = [(p.name, p.read_bytes()) for p in sorted((FIXTURES / case).glob("*.pdf"))]
+    return upload_and_wait(web, case, files, {"monthly_rent": rent, "consent": "true"})
+
+
+def run_sample(web: httpx.Client, sample_id: str) -> dict | None:
+    """"Try a sample", exactly as the web app runs it: the PDFs the site serves, uploaded with
+    sample=<id> (the API then checks every file's SHA-256 before treating it as the sample)."""
+    files = []
+    for name, _ in SAMPLES[sample_id].files:
+        res = web.get(f"/samples/{sample_id}/{name}")
+        if not ok(f"sample {sample_id}: {name} served", res.status_code == 200, f"HTTP {res.status_code}"):
+            return None
+        files.append((name, res.content))
+    return upload_and_wait(web, f"sample {sample_id}", files, {"sample": sample_id},
+                           query=f"?sample={sample_id}")
+
+
+def upload_and_wait(web: httpx.Client, label: str, files: list[tuple[str, bytes]], form: dict,
+                    query: str = "") -> dict | None:
+    res = web.post(f"/api/uploads{query}")
     if res.status_code == 429:
-        ok(f"{case}: start upload", False,
+        ok(f"{label}: start upload", False,
            "429 daily limit reached; raise CHECKS_PER_IP_PER_DAY for the test")
         return None
-    if not ok(f"{case}: start upload", res.status_code == 201, f"HTTP {res.status_code}"):
+    if not ok(f"{label}: start upload", res.status_code == 201, f"HTTP {res.status_code}"):
         return None
     upload_id = res.json()["upload_id"]
-    for index, path in enumerate(files, start=1):
-        data = path.read_bytes()
+    for index, (name, data) in enumerate(files, start=1):
         for offset in range(0, len(data), PIECE):
             r = web.post(f"/api/uploads/{upload_id}/chunks",
-                         data={"index": str(index), "offset": str(offset), "name": path.name},
+                         data={"index": str(index), "offset": str(offset), "name": name},
                          files={"chunk": ("piece", data[offset:offset + PIECE], "application/octet-stream")})
             if r.status_code != 200:
-                ok(f"{case}: upload {path.name}", False, f"HTTP {r.status_code} {r.text[:120]}")
+                ok(f"{label}: upload {name}", False, f"HTTP {r.status_code} {r.text[:120]}")
                 return None
-    res = web.post("/api/checks", data={"upload_id": upload_id, "monthly_rent": rent, "consent": "true"})
-    if not ok(f"{case}: check accepted", res.status_code == 202, f"HTTP {res.status_code}"):
+    res = web.post("/api/checks", data={"upload_id": upload_id, **form})
+    if not ok(f"{label}: check accepted", res.status_code == 202, f"HTTP {res.status_code}"):
         return None
     check_id = res.json()["id"]
 
@@ -72,14 +107,29 @@ def run_case(web: httpx.Client, case: str, rent: str) -> dict | None:
             break
         time.sleep(1)
     elapsed = time.monotonic() - started
-    if not ok(f"{case}: processing finished", p["status"] == "done", f"{p['status']} in {elapsed:.1f}s"):
+    if not ok(f"{label}: processing finished", p["status"] == "done", f"{p['status']} in {elapsed:.1f}s"):
         return None
     report = web.get(f"/api/checks/{check_id}").json()
     for page in (f"/check/{check_id}", f"/report/{check_id}"):
         r = web.get(page)
-        ok(f"{case}: {page.split('/')[1]} page loads and is noindex",
+        ok(f"{label}: {page.split('/')[1]} page loads and is noindex",
            r.status_code == 200 and "noindex" in r.headers.get("x-robots-tag", ""), f"HTTP {r.status_code}")
     return report
+
+
+def check_sample(sample_id: str, report: dict) -> dict:
+    """A sample's result must match the label on its card. Its employer is checked against the
+    sample's fixed company list (only after the API verified every file), so it passes."""
+    r = report["report"]
+    label, want = SAMPLE_LABELS[sample_id]
+    ok(f"sample {sample_id}: result matches its label", r["verdict"] == want,
+       f"got {r['verdict']}, label {label!r}")
+    ok(f"sample {sample_id}: tagged as a sample", (report.get("sample") or {}).get("id") == sample_id)
+    employer = next(c for c in r["checks"] if c["id"] == "employer_real")
+    ok(f"sample {sample_id}: employer_real passes", employer["status"] == "pass", employer["status"])
+    flags = [c["id"] for c in r["checks"] if c["status"] == "flag"]
+    return {"sample": sample_id, "label": label, "verdict": r["verdict"], "employer": employer["status"],
+            "flags": ", ".join(flags) or "none"}
 
 
 def check_report(web: httpx.Client, case: str, report: dict) -> dict:
@@ -87,10 +137,18 @@ def check_report(web: httpx.Client, case: str, report: dict) -> dict:
     r = report["report"]
     flags = [c["id"] for c in r["checks"] if c["status"] == "flag"]
     not_checked = [c["id"] for c in r["checks"] if c["status"] == "not_checked"]
-    ok(f"{case}: verdict", r["verdict"] == want["expected_verdict"],
-       f"got {r['verdict']}, expected {want['expected_verdict']}")
-    expected_flags = sorted(k for k, v in want["expected_checks"].items() if v == "flag")
+    # expected.json describes the documents with the fixtures' own company list. Live, the real
+    # Companies House register can't find the fictional employer, so employer_real is flagged
+    # ("not found"), and the verdict is whatever the engine's own rule makes of that.
+    statuses = {**want["expected_checks"], "employer_real": "flag"}
+    expected_verdict = decide_verdict([SimpleNamespace(id=k, status=v) for k, v in statuses.items()])[0]
+    ok(f"{case}: verdict", r["verdict"] == expected_verdict,
+       f"got {r['verdict']}, expected {expected_verdict} with the employer not found")
+    expected_flags = sorted(k for k, v in statuses.items() if v == "flag")
     ok(f"{case}: flagged checks", sorted(flags) == expected_flags, ", ".join(flags) or "none")
+    employer = next(c for c in r["checks"] if c["id"] == "employer_real")
+    kinds = [e["kind"] for e in employer["evidence"]]
+    ok(f"{case}: employer_real flagged as not found", kinds == ["employer_not_found"], ", ".join(kinds))
     wording = json.dumps([r.get("summary"), [c.get("display") for c in r["checks"]]])
     found = TENANCY_WORDS.findall(wording)
     ok(f"{case}: report wording is neutral", not found, ", ".join(sorted(set(found))))
@@ -109,7 +167,7 @@ def check_report(web: httpx.Client, case: str, report: dict) -> dict:
                     ok(f"{case}: evidence image {e['file']}/{page}", False, f"HTTP {img.status_code}")
     if images:
         ok(f"{case}: all {images} evidence page images load", True)
-    return {"case": case, "verdict": r["verdict"], "expected": want["expected_verdict"],
+    return {"case": case, "verdict": r["verdict"], "expected": expected_verdict,
             "flags": ", ".join(flags) or "none", "not_checked": ", ".join(not_checked) or "none",
             "wording": r.get("wording_source", "?")}
 
@@ -184,6 +242,7 @@ def main() -> int:
     parser.add_argument("--api", help="API URL (optional), e.g. https://api.your-domain.co.uk")
     parser.add_argument("--cases", nargs="*", default=CASES)
     parser.add_argument("--rent", default="1100", help="the monthly payment applied for")
+    parser.add_argument("--no-samples", action="store_true", help="skip the three sample runs")
     args = parser.parse_args()
 
     web = httpx.Client(base_url=args.web.rstrip("/"), timeout=60, follow_redirects=True)
@@ -208,11 +267,27 @@ def main() -> int:
             check_feedback_limit(web, report["id"])
         rows.append(check_report(web, case, report))
 
-    print("\n| fixture | expected | actual | flags raised | not checked | wording |")
+    sample_rows = []
+    for sample_id in ([] if args.no_samples else SAMPLE_LABELS):
+        try:
+            report = run_sample(web, sample_id)
+        except httpx.HTTPError as exc:
+            ok(f"sample {sample_id}: reachable", False, type(exc).__name__)
+            continue
+        if report is None:
+            continue
+        sample_rows.append(check_sample(sample_id, report))
+
+    print("\n| fixture (real upload) | expected | actual | flags raised | not checked | wording |")
     print("|---|---|---|---|---|---|")
     for r in rows:
         print(f"| {r['case']} | {r['expected']} | {r['verdict']} | {r['flags']} | {r['not_checked']} "
               f"| {r['wording']} |")
+    if sample_rows:
+        print("\n| sample | label | actual | employer_real | flags raised |")
+        print("|---|---|---|---|---|")
+        for r in sample_rows:
+            print(f"| {r['sample']} | {r['label']} | {r['verdict']} | {r['employer']} | {r['flags']} |")
     failed = [r for r in results if not r[1]]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
     return 1 if failed else 0

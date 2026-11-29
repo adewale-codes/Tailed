@@ -64,9 +64,12 @@ _WORKERS = ThreadPoolExecutor(max_workers=max(1, get_settings().max_concurrent_c
                               thread_name_prefix="check")
 
 
-async def run_check(check_id: str, folder: Path, uploads: list[SavedUpload], rent: Decimal) -> None:
-    """Background task for POST /checks: queue the check and wait for it to finish."""
-    await asyncio.wrap_future(_WORKERS.submit(process_check, check_id, folder, uploads, rent))
+async def run_check(check_id: str, folder: Path, uploads: list[SavedUpload], rent: Decimal,
+                    companies: CompanyLookup | None = None) -> None:
+    """Background task for POST /checks: queue the check and wait for it to finish.
+
+    `companies` is set only for a verified sample (app/samples.py); otherwise the live register."""
+    await asyncio.wrap_future(_WORKERS.submit(process_check, check_id, folder, uploads, rent, companies))
 
 
 def _start(check_id: str, progress: dict) -> bool:

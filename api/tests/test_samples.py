@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 from test_api import fixture_files, sql, temp_contents
 
 from app.main import app
-from app.samples import SAMPLES, sha256_file
-from app.services import analytics
+from app.samples import SAMPLE_COMPANIES, SAMPLES, sha256_file
+from app.services import analytics, processing
 
 REPO = Path(__file__).resolve().parents[2]
 WEB_SAMPLES = REPO / "web" / "public" / "samples"
@@ -365,3 +365,105 @@ def test_missing_sample_hashes_are_a_server_error_with_a_reason_code(client, set
     assert res.status_code == 500 and res.json()["error"]["code"] == "internal_error"
     assert [r.getMessage() for r in caplog.records if r.name == "app.samples"] == [
         "sample.rejected sample=genuine reason=sample_hashes_unavailable"]
+
+
+# ---------------------------------------------------------------------------
+# Employer lookup: verified samples use the fixed company list; everything else the live register
+# ---------------------------------------------------------------------------
+
+
+class LiveRegister:
+    """Stands in for the live Companies House client and records every lookup. Finds nothing, like
+    the real register for the fictional sample employer."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def find(self, name: str):
+        self.asked.append(name)
+        return None
+
+
+@pytest.fixture
+def live(monkeypatch) -> LiveRegister:
+    register = LiveRegister()
+    monkeypatch.setattr(processing, "CompaniesHouseClient", lambda key: register)
+    return register
+
+
+def employer_check(c: TestClient, check_id: str) -> tuple[str, dict]:
+    report = c.get(f"/checks/{check_id}").json()
+    employer = next(x for x in report["report"]["checks"] if x["id"] == "employer_real")
+    return report["report"]["verdict"], employer
+
+
+def test_sample_companies_match_the_fixture_registry() -> None:
+    fixture = json.loads((REPO / "fixtures" / "companies_house.json").read_text(encoding="utf-8"))["records"]
+    assert [r.model_dump(mode="json") for r in SAMPLE_COMPANIES.records] == fixture
+
+
+@pytest.mark.parametrize("sample_id", sorted(EXPECTED))
+def test_verified_samples_use_the_fixed_company_list_and_match_their_labels(client, settings, live,
+                                                                         sample_id) -> None:
+    res = run_sample(client, sample_id)
+    assert res.status_code == 202, res.text
+    verdict, employer = employer_check(client, res.json()["id"])
+    assert live.asked == []  # the live register was never asked
+    assert employer["status"] == "pass"
+    assert verdict == EXPECTED[sample_id]  # Looks good / Needs a closer look / High risk
+
+
+def test_real_upload_of_the_sample_documents_uses_the_live_register(client, settings, live) -> None:
+    """The exact sample files, uploaded as a real check, with every hint a browser could add: a
+    sample-like header, sample-like file names and a query string. Still the live register."""
+    files = [("files", (f"sample-genuine-{name}", data, "application/pdf"))
+             for name, data in sample_files("genuine")]
+    res = client.post("/checks?sample=genuine", files=files,
+                      data={"monthly_rent": "1100", "consent": "true"},
+                      headers={"X-Tallied-Sample": "genuine", "X-Sample": "true"})
+    assert res.status_code == 202, res.text
+    assert res.json()["sample"] is None  # not a sample
+    verdict, employer = employer_check(client, res.json()["id"])
+    assert live.asked == ["Brightwater Logistics Ltd"]  # the employer named on the payslips
+    assert employer["status"] == "flag"
+    assert [e["kind"] for e in employer["evidence"]] == ["employer_not_found"]
+    assert verdict == "needs_a_closer_look"
+
+
+def test_a_sample_whose_files_do_not_match_never_reaches_any_lookup(client, settings, live) -> None:
+    files = sample_files("genuine")
+    files[0] = (files[0][0], files[0][1] + b"%")  # one byte different
+    res = run_sample(client, "genuine", files=files)
+    assert res.status_code == 400 and res.json()["error"]["code"] == "not_a_sample"
+    assert live.asked == []
+
+
+# ---------------------------------------------------------------------------
+# The smoke test's expectations for the live site
+# ---------------------------------------------------------------------------
+
+
+def _smoke():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("smoke_test", REPO / "api" / "scripts" / "smoke_test.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_smoke_test_expects_the_live_employer_flag_and_the_sample_labels() -> None:
+    smoke = _smoke()
+    # Real uploads: the fictional employer isn't on the live register, so employer_real is flagged.
+    not_found = [{"kind": "employer_not_found", "flag": True, "file": None}]
+    report = {"id": "x", "report": {"verdict": "needs_a_closer_look", "summary": None, "checks": [
+        {"id": c, "status": "flag" if c == "employer_real" else "pass", "display": None,
+         "evidence": not_found if c == "employer_real" else []}
+        for c in ["balances_add_up", "documents_agree", "payslip_realistic", "employer_real",
+                  "looks_like_real_life", "names_match", "file_signals"]]}}
+    before = len(smoke.results)
+    row = smoke.check_report(None, "genuine", report)
+    assert row["expected"] == "needs_a_closer_look"
+    assert all(passed for _, passed, _ in smoke.results[before:])
+    # Samples: each must match its card's label.
+    assert {k: v[1] for k, v in smoke.SAMPLE_LABELS.items()} == EXPECTED

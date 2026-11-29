@@ -11,6 +11,13 @@ nothing outside api/ exists in production. They are the bytes git stores, which 
 serves. .gitattributes marks *.pdf as binary so no checkout can change those bytes.
 tests/test_samples.py keeps these hashes, the fixtures, the web copies and .gitattributes in step,
 and api/scripts/image_test.py runs the samples against the real production image.
+
+The samples' employer is fictional, so the live Companies House register can't find it, and every
+sample would be flagged "employer not found". A verified sample therefore uses SAMPLE_COMPANIES, the
+fixed record for that fictional employer (a copy of fixtures/companies_house.json). The only way to
+get it is the VerifiedSample that require_sample_files returns after every file's SHA-256 matched.
+Nothing the browser sends (a flag, a header, a file name) can choose it, so a real upload, even of
+the very same documents without the sample's verified session, always uses the live register.
 """
 
 from __future__ import annotations
@@ -19,8 +26,10 @@ import hashlib
 import logging
 from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
+from app.checks.companies_house import CompanyLookup, CompanyRecord, StaticCompanies
 from app.services.errors import ApiError
 from app.services.uploads import SavedUpload
 
@@ -81,7 +90,23 @@ def sha256_file(path) -> str:
     return digest.hexdigest()
 
 
-def require_sample_files(sample: Sample, uploads: list[SavedUpload]) -> None:
+# The fictional employer on the sample payslips, as Companies House would describe it. Kept in step
+# with fixtures/companies_house.json by tests/test_samples.py.
+SAMPLE_COMPANIES = StaticCompanies([
+    CompanyRecord(number="00000000", name="BRIGHTWATER LOGISTICS LIMITED", status="active",
+                  date_of_creation=date(2014, 3, 11), last_accounts_period_end=date(2025, 12, 31)),
+])
+
+
+@dataclass(frozen=True)
+class VerifiedSample:
+    """Proof that the uploads are exactly a sample's files. Made only by require_sample_files."""
+
+    sample: Sample
+    companies: CompanyLookup
+
+
+def require_sample_files(sample: Sample, uploads: list[SavedUpload]) -> VerifiedSample:
     """The uploads must be exactly this sample's documents (any order), or 400.
 
     Every rejection logs one short reason code, the sample id and numbers only (never a file's
@@ -103,3 +128,4 @@ def require_sample_files(sample: Sample, uploads: list[SavedUpload]) -> None:
                         sample.id, position)
             raise ApiError("not_a_sample")
         remaining[digest] -= 1
+    return VerifiedSample(sample=sample, companies=SAMPLE_COMPANIES)
