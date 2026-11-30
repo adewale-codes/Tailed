@@ -8,9 +8,8 @@ The API and its Postgres database run on **Heroku, in the Europe region**. The w
 Browser ──> Vercel (web/, Next.js) ──HTTPS, server-side──> Heroku router (eu)
                                                               └─> 1 Basic web dyno: api/Dockerfile, listens on $PORT
                                                                     ├─ release phase: alembic upgrade head
-                                                                    ├─ in-app cleanup loop every 10 min
+                                                                    ├─ in-app cleanup loop: at startup, then every 10 min
                                                                     └─> Heroku Postgres Essential-0 (eu)
-                                       Heroku Scheduler ──every 10 min──> one-off dyno: python -m app.services.cleanup
 ```
 
 The browser only ever talks to Vercel. Vercel's server-side routes call the API at `API_URL`, which is
@@ -47,8 +46,7 @@ bodies over 4.5 MB. The API joins the pieces in its temp folder, so **it must ru
 > https://devcenter.heroku.com/articles/preboot
 
 What you'll pay (Heroku's list prices; check the dashboard): Basic dyno $7/month, Postgres
-Essential-0 about $5/month, Scheduler free, but its one-off dynos are billed at the Basic rate per
-second they run (144 short runs a day, likely well under $1/month; not measured).
+Essential-0 about $5/month. The cleanup runs inside the web dyno, so it costs nothing extra.
 
 ## 1. Generate two secrets
 
@@ -204,7 +202,7 @@ Taken from `api/.env.example` and `web/.env.example`.
 | `TRUST_PROXY_HEADERS` | `false` | Keep false. See "Only the web app can call the API" below |
 | `WEB_PROXY_SECRET` | Secret B | Secret. **Required**: the API won't start in production without it (at least 32 characters). Must match Vercel. See "Only the web app can call the API" |
 | `UPLOAD_TEMP_DIR` | leave unset | The Dockerfile sets `/tmp/tallied-uploads`, on the dyno's ephemeral disk |
-| `CLEANUP_INTERVAL_MINUTES` | `10` | In-app cleanup loop. It's the only thing that clears the web dyno's temp folder |
+| `CLEANUP_INTERVAL_MINUTES` | `10` | In-app cleanup loop. It's the only thing that runs the cleanup (no Scheduler is attached), so never set it to 0, which turns the loop off |
 | `MAX_CONCURRENT_CHECKS` | `1` | Keep 1 on a Basic dyno (512 MB). See "Memory" in section 9 |
 
 ### Vercel: `web` (Production)
@@ -274,33 +272,32 @@ DATABASE_URL="$(heroku config:get DATABASE_URL -a YOUR-APP)?sslmode=require" uv 
 
 ## 9. The 24-hour cleanup, and Heroku's limits
 
-### Heroku Scheduler, every 10 minutes (its most frequent interval)
+### The cleanup runs inside the API
 
-Heroku Scheduler offers **every 10 minutes, every hour, or every day**. 10 minutes is the most
-frequent. Heroku says runs are "expected but not guaranteed" and can occasionally be skipped or run
-twice. The cleanup is safe to run twice, and the API also runs it itself every 10 minutes, so the
-Scheduler job is the safety net (and works while the web dyno is down).
+No Heroku Scheduler is attached, and none is needed. The web dyno runs the cleanup itself: once when
+it starts, then every `CLEANUP_INTERVAL_MINUTES` (10). Each run deletes reports and page images older
+than 24 hours, removes old tombstones, fails and refunds stuck checks, and clears abandoned uploads
+from the dyno's temp folder. Keep `CLEANUP_INTERVAL_MINUTES` above 0: 0 turns the loop off, and then
+nothing runs the cleanup.
+
+Check it's running: each run logs one line like
+`cleanup.done wiped=0 tombstones=0 stuck=0 refunded=0 temp=0`:
 
 ```bash
-heroku addons:create scheduler:standard -a YOUR-APP
-heroku addons:open scheduler -a YOUR-APP
+heroku logs -a YOUR-APP --source app | grep cleanup.done
 ```
 
-In the Scheduler dashboard, **Add Job**:
-- **Schedule**: Every 10 minutes
-- **Run Command**: `python -m app.services.cleanup`
-- **Dyno size**: Basic
+While the web dyno is down, nothing is cleaned up (and nothing can be read either). Reports that
+pass 24 hours in that time are deleted by the run at the next start.
 
-Test it once by hand. The output should end with a line like
-`cleanup.done wiped=0 tombstones=0 stuck=0 refunded=0 temp=0`:
+To run it once by hand, for example after a long outage:
 
 ```bash
 heroku run python -m app.services.cleanup -a YOUR-APP
 ```
 
-Scheduler jobs run in a one-off dyno built from the `web` image, with the same config vars. That
-dyno has its own empty disk, so its `temp=` count is always 0. Abandoned uploads on the web dyno are
-cleared by the in-app loop, and by every restart.
+That runs in a one-off dyno with its own empty disk, so its `temp=` count is always 0. The web dyno's
+temp folder is cleared only by the in-app loop, and by every restart.
 
 ### 30-second request timeout
 
@@ -408,7 +405,7 @@ upgrade to Essential-1 (10 GB) or lower `MAX_PAGES`.
 ### Database connections
 
 Essential-0 allows 20 connections. The web dyno uses up to 15 (SQLAlchemy's default pool of 5 plus 10
-overflow), and each Scheduler or release dyno uses 1.
+overflow), and each release-phase or `heroku run` one-off dyno uses 1.
 
 ## 10. Backups and the 24-hour promise
 

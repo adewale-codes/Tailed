@@ -1,7 +1,7 @@
 # Tallied API (FastAPI). Deployed to Heroku's container stack via ../heroku.yml (see DEPLOY.md).
 # Heroku builds this from the api/ folder, runs migrations in the release phase, then starts the
-# CMD below on a single Basic web dyno. The 24-hour cleanup runs from Heroku Scheduler in a one-off
-# dyno using this same image.
+# CMD below on a single Basic web dyno. The 24-hour cleanup runs inside the API, at startup and then
+# every CLEANUP_INTERVAL_MINUTES (10); there is no Heroku Scheduler.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

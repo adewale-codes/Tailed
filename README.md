@@ -65,8 +65,9 @@ TEST_DATABASE_URL=postgresql+psycopg://tallied@127.0.0.1:55432/tallied_test uv r
 uv run ruff check . ../fixtures
 ```
 
-The cleanup job runs inside the API every `CLEANUP_INTERVAL_MINUTES`. It can also run on its own
-(in production, a Heroku Scheduler job every 10 minutes): `uv run python -m app.services.cleanup`.
+The cleanup job runs inside the API: once at startup, then every `CLEANUP_INTERVAL_MINUTES` (10).
+There's no Heroku Scheduler in production; this loop is the only thing that runs it. To run it once
+by hand: `uv run python -m app.services.cleanup`.
 
 Checks are processed one at a time (`MAX_CONCURRENT_CHECKS=1`); others wait as `queued`. That keeps
 the API under the 512 MB of a Heroku Basic dyno (see DEPLOY.md, "Memory").
