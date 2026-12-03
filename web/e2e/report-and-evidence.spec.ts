@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { highlightGeometry } from "../src/lib/highlight";
 import { CASES, type Case, expectedVerdict, expireCheck, fillUpload, fixtureFiles, resetLimits, visible } from "./helpers";
 
 type Evidence = {
@@ -112,17 +113,30 @@ for (const [i, c] of CASES.entries()) {
               const sx = geo.img.w / size.width;
               const sy = geo.img.h / size.height;
               const want = { x: geo.img.x + b.x0 * sx, y: geo.img.y + b.top * sy, x1: geo.img.x + b.x1 * sx, y1: geo.img.y + b.bottom * sy };
-              // The drawn box is padded by 0.6% of the page width and 0.3% of its height on each side.
-              const padX = geo.img.w * 0.006 + 1;
-              const padY = geo.img.h * 0.003 + 1;
-              expect(geo.box.x).toBeLessThanOrEqual(want.x + 0.5);
-              expect(geo.box.x).toBeGreaterThanOrEqual(want.x - padX);
-              expect(geo.box.y).toBeLessThanOrEqual(want.y + 0.5);
-              expect(geo.box.y).toBeGreaterThanOrEqual(want.y - padY);
-              expect(geo.box.x + geo.box.w).toBeGreaterThanOrEqual(want.x1 - 0.5);
-              expect(geo.box.x + geo.box.w).toBeLessThanOrEqual(want.x1 + padX);
-              expect(geo.box.y + geo.box.h).toBeGreaterThanOrEqual(want.y1 - 0.5);
-              expect(geo.box.y + geo.box.h).toBeLessThanOrEqual(want.y1 + padY);
+              // The box stands off the text by highlightGeometry's padding (src/lib/highlight.ts), and
+              // its border is drawn just outside it, so the border never covers the letters.
+              const primaryIdx = ev.primary ?? 0;
+              const g = highlightGeometry(ev.bboxes, primaryIdx, sx);
+              const tol = 1; // rounding of CSS percentages to device pixels
+              expect(Math.abs(geo.box.x - (want.x - g.padX))).toBeLessThanOrEqual(tol);
+              expect(Math.abs(geo.box.y - (want.y - g.padY))).toBeLessThanOrEqual(tol);
+              expect(Math.abs(geo.box.x + geo.box.w - (want.x1 + g.padX))).toBeLessThanOrEqual(tol);
+              expect(Math.abs(geo.box.y + geo.box.h - (want.y1 + g.padY))).toBeLessThanOrEqual(tol);
+              // Never inside the text box, and at the sides always at least 1px clear of it.
+              expect(want.x - geo.box.x).toBeGreaterThanOrEqual(1 - tol / 2);
+              expect(geo.box.x + geo.box.w - want.x1).toBeGreaterThanOrEqual(1 - tol / 2);
+              expect(want.y - geo.box.y).toBeGreaterThanOrEqual(-tol / 2);
+              expect(geo.box.y + geo.box.h - want.y1).toBeGreaterThanOrEqual(-tol / 2);
+              // Padding plus border stay within half the gap to the neighbouring line, so the border
+              // can't reach that line's letters either.
+              const gaps = ev.bboxes
+                .filter((_, j) => j !== primaryIdx)
+                .map((o) => (o.bottom <= b.top ? b.top - o.bottom : o.top >= b.bottom ? o.top - b.bottom : 0))
+                .filter((x) => x > 0);
+              const gapPx = (gaps.length ? Math.min(...gaps) : (b.bottom - b.top) * 0.55) * sy;
+              expect(g.padY + g.border).toBeLessThanOrEqual(gapPx / 2);
+              // Where the page is drawn at least at its own size, there's at least 1px clear above and below.
+              if (sx >= 1) expect(g.padY).toBeGreaterThanOrEqual(1);
             });
           } else {
             await expect(visible(page, page.getByText(/hidden details|isn't tied to one line/)), `"${title}" explains why nothing is highlighted`).toBeVisible();

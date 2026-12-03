@@ -135,7 +135,7 @@ test("the evidence close-up fits at 1280px, and may scroll only inside its card 
     const geo = await closeUp.evaluate((fig) => {
       const win = fig.querySelector("figcaption + div > div")!.getBoundingClientRect();
       const flagged = fig.querySelector("[data-highlight=primary]")!.getBoundingClientRect();
-      const before = fig.querySelector(".border-dashed")!.getBoundingClientRect();
+      const before = fig.querySelector("[data-highlight=before]")!.getBoundingClientRect();
       return { winTop: win.top, winH: win.height, row: flagged.top - before.top, mid: flagged.top + flagged.height / 2 };
     });
     expect(geo.row, `${viewport.width}px: one row apart`).toBeGreaterThan(4);

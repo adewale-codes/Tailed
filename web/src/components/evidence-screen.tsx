@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   type BBox,
   type Evidence,
@@ -18,6 +18,7 @@ import {
   supportingSignals,
   track,
 } from "@/lib/report";
+import { highlightGeometry } from "@/lib/highlight";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { Spinner } from "./icons";
 import { ReportProblem } from "./report-problem";
@@ -350,20 +351,57 @@ function Signal({ evidence }: { evidence: Evidence }) {
 // The page image and its highlight
 // ---------------------------------------------------------------------------
 
-/** Box as percentages of the page, padded a little so the line isn't clipped. */
-function toPercent(b: BBox, width: number, height: number) {
-  const padX = width * 0.006;
-  const padY = height * 0.003;
-  const x0 = Math.max(0, b.x0 - padX);
-  const x1 = Math.min(width, b.x1 + padX);
-  const top = Math.max(0, b.top - padY);
-  const bottom = Math.min(height, b.bottom + padY);
-  return {
-    left: `${(x0 / width) * 100}%`,
-    top: `${(top / height) * 100}%`,
-    width: `${((x1 - x0) / width) * 100}%`,
-    height: `${((bottom - top) / height) * 100}%`,
-  };
+/**
+ * The highlight boxes for one drawing of the page (the close-up or the whole page). It measures
+ * how large the page is drawn, so the space between text and border (highlightGeometry) is right at
+ * every size, and keeps it right when the layout changes size.
+ */
+function HighlightLayer({
+  boxes,
+  primary,
+  area,
+  approximate,
+  tone,
+}: {
+  boxes: BBox[];
+  primary: number;
+  area: { left: number; top: number; w: number; h: number };
+  approximate: boolean;
+  tone: Tone;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [widthPx, setWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWidthPx(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { padX, padY, border } = highlightGeometry(boxes, primary, widthPx / area.w);
+  return (
+    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {widthPx > 0
+        ? boxes.map((b, i) => (
+            <Highlight
+              key={i}
+              style={{
+                left: `calc(${((b.x0 - area.left) / area.w) * 100}% - ${padX}px)`,
+                top: `calc(${((b.top - area.top) / area.h) * 100}% - ${padY}px)`,
+                width: `calc(${((b.x1 - b.x0) / area.w) * 100}% + ${2 * padX}px)`,
+                height: `calc(${((b.bottom - b.top) / area.h) * 100}% + ${2 * padY}px)`,
+              }}
+              border={border}
+              primary={i === primary}
+              approximate={approximate}
+              tone={tone}
+            />
+          ))
+        : null}
+    </div>
+  );
 }
 
 /**
@@ -427,19 +465,9 @@ function PageWithHighlight({
 
   const crop = key ? closeUpWindow(boxes, primary, width, height) : null;
 
-  const overlays = (scaleTo: { left: number; top: number; w: number; h: number }) =>
-    boxes.map((b, i) => {
-      const shifted = { x0: b.x0 - scaleTo.left, x1: b.x1 - scaleTo.left, top: b.top - scaleTo.top, bottom: b.bottom - scaleTo.top };
-      return (
-        <Highlight
-          key={i}
-          style={toPercent(shifted, scaleTo.w, scaleTo.h)}
-          primary={i === primary}
-          approximate={approximate}
-          tone={tone}
-        />
-      );
-    });
+  const overlays = (area: { left: number; top: number; w: number; h: number }) => (
+    <HighlightLayer boxes={boxes} primary={primary} area={area} approximate={approximate} tone={tone} />
+  );
 
   if (part === "close-up") {
     if (!crop || status === "error") return null;
@@ -588,11 +616,13 @@ function CloseUp({
 
 function Highlight({
   style,
+  border,
   primary,
   approximate,
   tone,
 }: {
   style: React.CSSProperties;
+  border: number;
   primary: boolean;
   approximate: boolean;
   tone: Tone;
@@ -600,23 +630,26 @@ function Highlight({
   const reduce = usePrefersReducedMotion();
   const colours =
     tone === "risk" ? "border-risk bg-risk/15" : "border-closer bg-closer/15";
+  // The positioned box is the padded area around the text. Each border is drawn just outside it
+  // (a negative inset equal to the border width), so the border never covers the padding.
   if (!primary) {
     return (
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute rounded-sm border border-dashed border-muted/70 bg-muted/5"
-        style={style}
-      />
+      <div aria-hidden="true" className="pointer-events-none absolute" style={style} data-highlight="before">
+        <div className="absolute -inset-px rounded-sm border border-dashed border-muted/70 bg-muted/5" />
+      </div>
     );
   }
   return (
     <div aria-hidden="true" className="pointer-events-none absolute" style={style} data-highlight="primary">
-      <div className={`absolute inset-0 rounded-sm border-2 mix-blend-multiply ${approximate ? "border-dashed" : ""} ${colours}`} />
+      <div
+        className={`absolute rounded-[3px] border-solid mix-blend-multiply ${approximate ? "border-dashed" : ""} ${colours}`}
+        style={{ inset: -border, borderWidth: border }}
+      />
       <AnimatePresence>
         {!reduce ? (
           // A gentle pulse when it appears: an outline that grows and fades, twice.
           <motion.div
-            className={`absolute -inset-1 rounded-md border-2 ${tone === "risk" ? "border-risk" : "border-closer"}`}
+            className={`absolute -inset-[6px] rounded-md border-2 ${tone === "risk" ? "border-risk" : "border-closer"}`}
             initial={{ opacity: 0.7, scale: 1 }}
             animate={{ opacity: 0, scale: 1.04 }}
             transition={{ duration: 0.5, ease: "easeOut", repeat: 1, repeatDelay: 0.1 }}
